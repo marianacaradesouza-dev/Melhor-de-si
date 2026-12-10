@@ -1,0 +1,39 @@
+// M.S – Melhor de Si · deixa o app abrir sem internet
+const VERSAO = 'ms-v1';
+const ARQUIVOS = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
+
+self.addEventListener('install', ev => {
+  ev.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', ev => {
+  ev.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO && k !== 'ms-fontes' && k !== 'ms-img').map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', ev => {
+  const req = ev.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+
+  // fontes do Google: guarda depois da primeira vez
+  if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
+    ev.respondWith(caches.open('ms-fontes').then(async c => {
+      const hit = await c.match(req);
+      if (hit) return hit;
+      try { const r = await fetch(req); c.put(req, r.clone()); return r; } catch (err) { return new Response('', { status: 504 }); }
+    }));
+    return;
+  }
+
+  // a planilha (Apps Script) nunca passa pelo cache
+  if (url.origin !== location.origin) return;
+
+  // arquivos do app: responde na hora com o que tem guardado e atualiza por trás
+  ev.respondWith(caches.open(VERSAO).then(async c => {
+    const hit = await c.match(req, { ignoreSearch: true });
+    const rede = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => null);
+    if (hit) { ev.waitUntil(rede); return hit; }
+    const r = await rede;
+    return r || c.match('index.html');
+  }));
+});
