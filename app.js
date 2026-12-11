@@ -777,11 +777,16 @@ function vConfig() {
    <label class="f">Chave</label><input id="cK" placeholder="a chave da aba Config" value="${e(c.k || '')}">
    <div style="height:12px"></div><button class="btn full" data-act="salvarConn">Salvar e sincronizar</button>
    <p class="xs mut" style="margin:12px 0 0">Última sincronização: ${ult}<br>Mudanças esperando internet: ${DB.outbox.length}${DB.meta.erro ? `<br><span class="neg">Erro: ${e(DB.meta.erro)}</span>` : ''}</p></div>
-  <div class="lbl">WhatsApp</div><div class="card">
-   <label class="f" style="margin-top:0">Seu número (com +55 e DDD)</label><input inputmode="tel" placeholder="+55 11 9…" value="${e(cfg('whatsapp_numero'))}" data-on="cfg" data-f="whatsapp_numero">
-   <label class="f">Chave do CallMeBot</label><input placeholder="chega por WhatsApp na ativação" value="${e(cfg('whatsapp_apikey'))}" data-on="cfg" data-f="whatsapp_apikey">
+  <div class="lbl">Avisos no celular</div><div class="card">
+   ${cfg('ntfy_topico') ? `<p class="sm" style="margin-top:0">Seu canal de avisos:</p><div style="display:flex;gap:8px;align-items:center"><code style="flex:1;word-break:break-all;font-size:14px">${e(cfg('ntfy_topico'))}</code><button class="btn ghost" data-act="copiar" data-v="${e(cfg('ntfy_topico'))}">Copiar</button></div>
+   <ol class="xs mut" style="padding-left:18px;margin:12px 0 0;line-height:1.6"><li>Instale o app grátis <b>ntfy</b> (Play Store)</li><li>No ntfy, toque em <b>+</b> e cole o seu canal</li><li>Volte aqui e toque em <b>Mandar aviso de teste</b></li></ol>
+   <p class="xs mut">O nome do canal funciona como senha: não mande pra ninguém.</p>` : `<p class="sm mut" style="margin-top:0">Os lembretes chegam como notificação pelo app grátis <b>ntfy</b>.</p><button class="btn full" data-act="gerarCanal">Criar meu canal de avisos</button>`}
    <label class="f">Check-in do dia</label><input type="time" value="${e(cfg('lembrete_checkin') || '21:00')}" data-on="cfg" data-f="lembrete_checkin">
-   <div style="height:12px"></div><button class="btn ghost full" data-act="testeZap">Mandar mensagem de teste</button></div>
+   <div style="height:12px"></div><button class="btn ghost full" data-act="testeZap">Mandar aviso de teste</button></div>
+  <div class="lbl">WhatsApp (opcional)</div><div class="card">
+   <p class="xs mut" style="margin-top:0">Só funciona se o CallMeBot abrir vaga. Com o canal de avisos criado, os lembretes vão por ele.</p>
+   <label class="f">Seu número (com +55 e DDD)</label><input inputmode="tel" placeholder="+55 11 9…" value="${e(cfg('whatsapp_numero'))}" data-on="cfg" data-f="whatsapp_numero">
+   <label class="f">Chave do CallMeBot</label><input placeholder="chega por WhatsApp na ativação" value="${e(cfg('whatsapp_apikey'))}" data-on="cfg" data-f="whatsapp_apikey"></div>
   <div class="lbl">Frases</div><div class="card"><div class="seg">${['misturado', 'provocador', 'acolhedor'].map(t => `<button class="${tom === t ? 'on' : ''}" data-act="tomFrase" data-v="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>
    <p class="xs mut">${frasesAtivas().length} frases ativas · ${T('Frases').filter(f => B(f.favorita)).length} favoritas</p><button class="btn ghost full" data-act="novaFrase">+ Nova frase</button></div>
   <div class="lbl">Widgets (Widgetify)</div><div class="card sm">${c.url ? `<p style="margin-top:0">Copie e cole no Widgetify como <b>site</b>:</p>
@@ -1124,10 +1129,15 @@ const ACT = {
   testeZap: async () => {
     const c = conn(); if (!c.url) return toast('Conecte a planilha primeiro');
     await sync();
-    try { const j = await (await fetch(c.url, { method: 'POST', body: JSON.stringify({ k: c.k, acao: 'teste_whatsapp' }) })).json(); toast(j.ok ? 'Mandei! Olha o WhatsApp' : 'Não foi: ' + j.erro); }
+    try { const j = await (await fetch(c.url, { method: 'POST', body: JSON.stringify({ k: c.k, acao: 'teste_aviso' }) })).json(); toast(j.ok ? 'Mandei! Olha as notificações 💀' : 'Não foi: ' + j.erro); }
     catch (err) { toast('Sem internet agora'); }
   },
-  copiar: d => { navigator.clipboard.writeText(d.v).then(() => toast('Link copiado'), () => folha(`<h2>Copie o link</h2><textarea readonly>${e(d.v)}</textarea>`)); },
+  gerarCanal: () => {
+    const abc = 'abcdefghijkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(20));
+    setCfg('ntfy_topico', 'ms-' + Array.from(r, x => abc[x % abc.length]).join(''));
+    render(); sync(); toast('Canal criado! Agora é só assinar no ntfy');
+  },
+  copiar: d => { navigator.clipboard.writeText(d.v).then(() => toast('Copiado'), () => folha(`<h2>Copie o link</h2><textarea readonly>${e(d.v)}</textarea>`)); },
   baixarBackup: () => {
     const blob = new Blob([JSON.stringify({ app: 'M.S', versao: 1, gerado: new Date().toISOString(), dados: DB.t }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `MS-backup-${today()}.json`; a.click();
