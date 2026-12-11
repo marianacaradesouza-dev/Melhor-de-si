@@ -165,7 +165,7 @@ function statusSync() {
   const c = conn(); let cls = '', txt = 'salvo';
   const n = DB.outbox.length;
   if (!c.url) { cls = 'off'; txt = 'só no celular'; }
-  else if (sincronizando) { cls = 'wait'; txt = 'sincronizando…'; }
+  else if (sincronizando) { cls = 'wait'; txt = 'sinc…'; }
   else if (!navigator.onLine) { cls = 'off'; txt = n ? `offline · ${n} na fila` : 'offline'; }
   else if (DB.meta.erro) { cls = 'err'; txt = 'erro na sync'; }
   else if (n) { cls = 'wait'; txt = `${n} na fila`; }
@@ -443,9 +443,9 @@ function vInicio() {
   const ent = L.filter(l => l.tipo === 'entrada').reduce((s, l) => s + num(l.valor), 0);
   const sai = L.filter(l => l.tipo !== 'entrada').reduce((s, l) => s + num(l.valor), 0);
   const projs = projetosVivos().filter(p => B(p.na_inicial));
-  return topo('M.S') + `
+  return topo('Melhor de Si') + `
   <div class="hello"><h1>${hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite'}${nome ? ', ' + e(nome) : ''}</h1><p>${dataLonga(hoje)}</p></div>
-  ${conn().url ? '' : `<div class="card" style="border-color:var(--pri)"><b>Bem-vinda ao M.S 💀</b><p class="sm mut" style="margin:6px 0 12px">Conecte a sua planilha do Drive pra puxar seus hábitos, treinos, frases e finanças.</p><a class="btn sm" href="#/config">Conectar agora</a></div>`}
+  ${conn().url ? '' : `<div class="card" style="border-color:var(--pri)"><b>Bem-vinda ao Melhor de Si 💀</b><p class="sm mut" style="margin:6px 0 12px">Conecte a sua planilha do Drive pra puxar seus hábitos, treinos, frases e finanças.</p><a class="btn sm" href="#/config">Conectar agora</a></div>`}
   ${cardFrase(fraseDoDia())}
   ${ag.length ? `<div class="lbl">Hoje na agenda</div><div class="card">${ag.map((a, i) => `<div class="ag"><div class="h">${a.inicio || 'dia todo'}</div><b style="background:${VIVID[i % 8]}"></b><div>${e(a.titulo)}${a.fim ? `<div class="xs mut">até ${a.fim}</div>` : ''}</div></div>`).join('')}</div>` : ''}
   ${tr ? `<div class="lbl">Treino de hoje</div><div class="card row" style="border-left:4px solid ${e(tr.cor || '#FF4D5E')}"><div class="sp"><b>${e(tr.nome)}</b><div class="sm mut">${e(tr.resumo || '')}</div></div>
@@ -1004,7 +1004,7 @@ function abrirMenu() {
   camada(`<div class="drawer"><div class="me"><div class="avatar">${foto ? `<img data-img="${e(foto)}" alt="">` : e(nome[0])}</div><div><b>${e(nome)}</b><div class="xs mut">${e(pf('missao') || 'Sua frase ou missão')}</div></div></div>
   ${it('perfil', '👤', 'Perfil', 'Nome, foto, missão e dados da dieta')}${it('config', '⚙️', 'Configurações', 'Fundo, cores, frases, avisos')}${it('evolucao', '🌱', 'Evolução', 'Projetos, metas e hábitos')}
   ${it('financas', '💸', 'Finanças', 'Gastos, cartões e caixinhas')}${it('widgets', '🧩', 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', '💾', 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', '❓', 'Ajuda', 'Como usar cada coisa')}
-  <div class="xs mut" style="margin-top:20px;padding:0 6px">M.S – Melhor de Si · seus dados ficam no seu Drive</div></div>`, '.drawer');
+  <div class="xs mut" style="margin-top:20px;padding:0 6px">Melhor de Si · seus dados ficam no seu Drive</div></div>`, '.drawer');
 }
 function camada(html, sel) {
   fecharTudo();

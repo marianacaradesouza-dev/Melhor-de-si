@@ -225,3 +225,4 @@ nav.bn.prev .plus{margin-top:0;width:46px;height:46px;border-width:0;cursor:defa
 .wprev{pointer-events:none}
 .wprev .card{margin-bottom:8px}
 body.widget .wd{margin-bottom:0}
+@media (max-width:400px){.top .ttl{font-size:18px;letter-spacing:0}.sync{padding:4px 8px}}
