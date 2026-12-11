@@ -1428,5 +1428,10 @@ function render() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { sync(); redesenhar(); } });
   setInterval(sync, MODO ? 60000 : 5 * 60000);
   sync();
-  if ('serviceWorker' in navigator && !/^file:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && !/^file:/.test(location.protocol)) {
+    // quando chega versão nova do app, recarrega sozinho uma vez
+    if (navigator.serviceWorker.controller) { let foi = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!foi) { foi = true; location.reload(); } }); }
+    navigator.serviceWorker.register('sw.js').catch(() => { });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => { }); });
+  }
 })();

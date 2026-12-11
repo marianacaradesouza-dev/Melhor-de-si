@@ -1,9 +1,9 @@
 // M.S – Melhor de Si · deixa o app abrir sem internet
-const VERSAO = 'ms-v3';
+const VERSAO = 'ms-v4';
 const ARQUIVOS = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', ev => {
-  ev.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  ev.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', ev => {
@@ -31,7 +31,7 @@ self.addEventListener('fetch', ev => {
   // arquivos do app: responde na hora com o que tem guardado e atualiza por trás
   ev.respondWith(caches.open(VERSAO).then(async c => {
     const hit = await c.match(req, { ignoreSearch: true });
-    const rede = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => null);
+    const rede = fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => null);
     if (hit) { ev.waitUntil(rede); return hit; }
     const r = await rede;
     return r || c.match('index.html');
