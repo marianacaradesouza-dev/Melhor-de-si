@@ -369,6 +369,7 @@ const ATALHOS = {
   alimentacao: ['Alimentação', svgP('M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 2-2 6 0 8v10'), 'saude/alimentacao', p => /^saude\/alimentacao/.test(p)],
   financas: ['Finanças', IC.cart, 'financas', p => /^(financas|categorias|cartoes|contas|caixinhas)/.test(p)],
   widgets: ['Widgets', svgP('M3 3h8v8H3zM13 3h8v8h-8zM3 13h18v8H3z'), 'widgets', p => /^(widgets|contagem)/.test(p)],
+  analises: ['Análises', svgP('M4 20V10M10 20V4M16 20v-7M22 20H2'), 'analises', p => /^analises/.test(p)],
   perfil: ['Perfil', svgP('M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6'), 'perfil', p => /^perfil/.test(p)]
 };
 const BARRA_PADRAO = ['inicio', 'saude', 'financas', 'evolucao'];
@@ -834,7 +835,8 @@ function vAjuda() {
     ['🔁', 'Conta fixa', 'Escolha "Fixa": ela se lança sozinha (semanal, mensal, trimestral, semestral ou anual).'],
     ['🗑', 'Lixeira', 'Projeto excluído fica 30 dias na lixeira antes de sumir.'],
     ['📲', 'Instalar', 'No Chrome: menu ⋮ › "Adicionar à tela inicial". Vira app com ícone.'],
-    ['🧩', 'Widgets', 'Em Widgets, toque em "Copiar link" e cole no app Widgetify como site.'],
+    ['🧩', 'Widgets', 'Em Widgets, baixe o app Melhor de Si Widgets, toque em Conectar e escolha os widgets dentro dele.'],
+    ['📊', 'Análises', 'No menu ☰, Análises mostra como estão seus hábitos, gastos, treinos e metas, semana a semana e mês a mês.'],
     ['🧭', 'Barra de baixo', 'Em Configurações › Organização você escolhe os 4 atalhos.']
   ];
   return topo('Ajuda', { voltar: true }) + `<div class="card list">${it.map(([i, t, d]) => `<div class="li" style="align-items:flex-start"><span style="font-size:22px">${i}</span><div><b>${t}</b><div class="sm mut">${d}</div></div></div>`).join('')}</div>`;
@@ -963,19 +965,26 @@ function seletor(w, tipo, id) {
   if (ops.length < 2) return '';
   return `<select data-on="cfgR" data-f="w_${w}">${ops.map(([v, t]) => `<option value="${e(v)}" ${v === id ? 'selected' : ''}>${e(t)}</option>`).join('')}</select>`;
 }
+const APK_URL = 'https://github.com/marianacaradesouza-dev/Melhor-de-si-widgets/releases/latest/download/MelhorDeSi-Widgets.apk';
+const NATIVOS = ['frase', 'gastos', 'sonho', 'habitos', 'seq', 'contagem', 'treino'];
 function vWidgets() {
   const c = conn(), base = location.origin + location.pathname;
   const link = (w, id) => `${base}?w=${w}${id ? '&id=' + encodeURIComponent(id) : ''}#u=${encodeURIComponent(c.url || '')}&k=${encodeURIComponent(c.k || '')}`;
-  return topo('Widgets', { voltar: true }) + `<p class="sm mut" style="margin-top:0">Coloque seus números na tela inicial do celular, sem precisar abrir o app.</p>
-  ${c.url ? '' : '<div class="card sm" style="border-color:var(--pri)">Conecte a planilha em Configurações pra poder copiar os links.</div>'}
+  const conectar = `intent://conectar?u=${encodeURIComponent(c.url || '')}&k=${encodeURIComponent(c.k || '')}#Intent;scheme=melhordesi;package=br.ms.melhordesi.widgets;S.browser_fallback_url=${encodeURIComponent(APK_URL)};end`;
+  return topo('Widgets', { voltar: true }) + `<p class="sm mut" style="margin-top:0">Seus números na tela inicial do celular, sem abrir o app.</p>
+  <div class="card"><b>App de widgets</b><ol class="sm" style="padding-left:18px;margin:8px 0 14px;line-height:1.7;color:var(--mut)">
+  <li>Baixe e instale o <b style="color:var(--tx)">Melhor de Si Widgets</b> (só uma vez)</li><li>Toque em <b style="color:var(--tx)">Conectar</b> aqui embaixo</li><li>No app, toque no widget que quiser pra pôr na tela</li></ol>
+  <div class="row" style="gap:8px"><a class="btn ghost sp" href="${APK_URL}">Baixar app</a>${c.url ? `<a class="btn sp" href="${e(conectar)}">Conectar</a>` : ''}</div>
+  ${c.url ? '' : '<p class="xs mut" style="margin:10px 0 0">Conecte a planilha em Configurações primeiro.</p>'}
+  <p class="xs mut" style="margin:10px 0 0">O botão Conectar leva sua chave pro app. Só use no seu celular.</p></div>
   ${WIDGETS.map(([w, nome, tam, desc, tipo]) => {
     const id = tipo ? String(cfg('w_' + w) || '') : '';
     return `<div class="lbl">${nome} <span class="mut sm">${tam}</span></div><div class="wprev">${widget(w, id)}</div>
     ${w === 'frase' ? `<div class="card"><div class="wl" style="margin-bottom:8px">Temas das frases</div>${chipsTemas()}<p class="xs mut" style="margin-bottom:0">Marque um tema, vários ou deixe em Todos. Vale na hora.</p></div>` : ''}
     ${seletor(w, tipo, id)}<p class="xs mut" style="margin:8px 2px">${desc}</p>
-    ${c.url ? `<button class="btn ghost full" data-act="copiar" data-v="${e(link(w, id))}">Copiar link pro Widgetify</button>` : ''}`;
+    ${NATIVOS.includes(w) ? '' : '<p class="xs" style="margin:0 2px 6px;color:var(--acc)">Em breve no app de widgets.</p>'}`;
   }).join('')}
-  <div class="card xs mut" style="margin-top:22px"><b style="color:var(--tx);font-size:14px">Como pôr na tela inicial</b><ol style="padding-left:18px;margin:8px 0;line-height:1.7"><li>Instale o app grátis <b>Widgetify</b></li><li>Aqui, toque em <b>Copiar link</b> no widget que quiser</li><li>No Widgetify, crie um widget do tipo <b>site</b> e cole o link</li></ol>Esses links têm sua chave. Não mande pra ninguém.</div>`;
+  <div style="height:16px"></div>`;
 }
 function vContagem() {
   const hoje = today(), vistos = new Set(), ag = [];
@@ -1003,7 +1012,7 @@ function abrirMenu() {
   const it = (h, i, t, s) => `<a class="it" href="#/${h}"><span>${i}</span><div>${t}${s ? `<small>${s}</small>` : ''}</div></a>`;
   camada(`<div class="drawer"><div class="me"><div class="avatar">${foto ? `<img data-img="${e(foto)}" alt="">` : e(nome[0])}</div><div><b>${e(nome)}</b><div class="xs mut">${e(pf('missao') || 'Sua frase ou missão')}</div></div></div>
   ${it('perfil', '👤', 'Perfil', 'Nome, foto, missão e dados da dieta')}${it('config', '⚙️', 'Configurações', 'Fundo, cores, frases, avisos')}${it('evolucao', '🌱', 'Evolução', 'Projetos, metas e hábitos')}
-  ${it('financas', '💸', 'Finanças', 'Gastos, cartões e caixinhas')}${it('widgets', '🧩', 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', '💾', 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', '❓', 'Ajuda', 'Como usar cada coisa')}
+  ${it('financas', '💸', 'Finanças', 'Gastos, cartões e caixinhas')}${it('analises', '📊', 'Análises', 'Hábitos, finanças, treinos e metas')}${it('widgets', '🧩', 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', '💾', 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', '❓', 'Ajuda', 'Como usar cada coisa')}
   <div class="xs mut" style="margin-top:20px;padding:0 6px">Melhor de Si · seus dados ficam no seu Drive</div></div>`, '.drawer');
 }
 function camada(html, sel) {
@@ -1402,8 +1411,110 @@ document.addEventListener('pointerdown', ev => {
 document.addEventListener('pointerup', () => clearTimeout(segurar));
 ACT.apagarFundo = d => { const f = T('Fundos').find(x => x.id === d.id); if (f) apaga('Fundos', f); if (cfg('fundo') === d.id) setCfg('fundo', 'estrelas'); fecharTudo(); aplicarTema(); render(); };
 
+/* ---------- análises ---------- */
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+function barras(itens, opt = {}) {
+  // itens: [[rótulo, valor, cor?, valorTexto?]]
+  const max = Math.max(1, ...itens.map(i => i[1]));
+  return `<div class="gr">${itens.map(([l, v, c, t]) => `<div class="gc"><span class="gv">${t !== undefined ? t : (v ? v : '')}</span><i style="height:${Math.max(v ? 4 : 0, Math.round(v / max * 100))}%;background:${e(c || opt.cor || 'var(--pri)')}"></i><span class="gl">${e(l)}</span></div>`).join('')}</div>`;
+}
+function linhaBarra(nome, v, tot, cor, dir) {
+  return `<div class="hb"><div class="row"><span class="sp">${nome}</span><b class="sm">${dir}</b></div><div class="bar"><i style="width:${pct(v, tot)}%;background:${e(cor)}"></i></div></div>`;
+}
+const brl0 = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const numero = (v, rot, sub) => `<div class="kpi"><b>${v}</b><span>${rot}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+function anaHabitos() {
+  const hs = habitosAtivos(), hoje = today();
+  if (!hs.length) return vazio('Crie hábitos em Evolução pra ver as análises.');
+  const taxa = (h, dias) => { let p = 0, f = 0; for (let i = 0; i < dias; i++) { const d = addDays(hoje, -i); if (doDia(h, d)) { p++; if (feito(h.id, d)) f++; } } return [f, p]; };
+  let f30 = 0, p30 = 0; hs.forEach(h => { const [a, b] = taxa(h, 30); f30 += a; p30 += b; });
+  let f7 = 0, p7 = 0; hs.forEach(h => { const [a, b] = taxa(h, 7); f7 += a; p7 += b; });
+  // semanas (8), segunda a domingo
+  const seg = addDays(hoje, -((parse(hoje).getDay() + 6) % 7));
+  const sem = [...Array(8)].map((_, i) => {
+    const ini = addDays(seg, -7 * (7 - i)); let f = 0, p = 0;
+    for (let k = 0; k < 7; k++) { const d = addDays(ini, k); if (d > hoje) break; hs.forEach(h => { if (doDia(h, d)) { p++; if (feito(h.id, d)) f++; } }); }
+    return [dm(ini), pct(f, p), null, pct(f, p) + '%'];
+  });
+  const dw = DOW.map(() => [0, 0]);
+  for (let i = 0; i < 56; i++) { const d = addDays(hoje, -i), w = parse(d).getDay(); hs.forEach(h => { if (doDia(h, d)) { dw[w][1]++; if (feito(h.id, d)) dw[w][0]++; } }); }
+  const dws = dw.map((x, i) => [i, pct(x[0], x[1]), x[1]]).filter(x => x[2]);
+  const forte = dws.length ? dws.reduce((a, b) => b[1] > a[1] ? b : a) : null, fraco = dws.length ? dws.reduce((a, b) => b[1] < a[1] ? b : a) : null;
+  const ordem = [1, 2, 3, 4, 5, 6, 0];
+  return `<div class="kpis">${numero(pct(f7, p7) + '%', 'últimos 7 dias')}${numero(pct(f30, p30) + '%', 'últimos 30 dias')}${numero(Math.max(0, ...hs.map(sequencia)), 'maior sequência atual')}</div>
+  <div class="lbl">Semana a semana</div><div class="card">${barras(sem)}</div>
+  <div class="lbl">Dia da semana</div><div class="card">${barras(ordem.map(i => [DOW[i], pct(dw[i][0], dw[i][1]), null, dw[i][1] ? pct(dw[i][0], dw[i][1]) + '%' : '–']))}
+  ${forte && fraco && forte[0] !== fraco[0] ? `<p class="sm" style="margin:12px 0 0">💪 Dia mais forte: <b>${DOWL[DOW[forte[0]]]}</b> · 😮‍💨 mais fraco: <b>${DOWL[DOW[fraco[0]]]}</b></p>` : ''}</div>
+  <div class="lbl">Cada hábito · 30 dias</div><div class="card">${hs.map(h => { const [a, b] = taxa(h, 30), c = h.cor || corDe(h.id), s = sequencia(h), m = melhorSeq(h);
+    return linhaBarra(`${e(h.emoji || '')} ${e(h.nome)}<span class="xs mut"> · ${s} seguidos · recorde ${m}</span>`, a, b, c, pct(a, b) + '%'); }).join('')}</div>`;
+}
+function anaFinancas() {
+  const L = lancs(), mesAt = today().slice(0, 7);
+  if (!L.length) return vazio('Lance gastos em Finanças pra ver as análises.');
+  const meses = [...Array(6)].map((_, i) => mesAdd(mesAt, i - 5));
+  const tot = (m, ent) => L.filter(l => String(l.data).slice(0, 7) === m && (l.tipo === 'entrada') === ent).reduce((s, l) => s + num(l.valor), 0);
+  const sai = meses.map(m => tot(m, false)), ent = meses.map(m => tot(m, true));
+  const curto = v => v >= 1000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' : Math.round(v);
+  const atual = sai[5], ant = sai[4], media3 = (sai[2] + sai[3] + sai[4]) / 3;
+  const varia = ant ? Math.round((atual - ant) / ant * 100) : null;
+  const pc = {}; L.filter(l => String(l.data).slice(0, 7) === mesAt && l.tipo !== 'entrada').forEach(l => { const c = l.categoria || 'Outros'; pc[c] = (pc[c] || 0) + num(l.valor); });
+  const pcAnt = {}; L.filter(l => String(l.data).slice(0, 7) === meses[4] && l.tipo !== 'entrada').forEach(l => { const c = l.categoria || 'Outros'; pcAnt[c] = (pcAnt[c] || 0) + num(l.valor); });
+  const cats = Object.entries(pc).sort((a, b) => b[1] - a[1]);
+  return `<div class="kpis">${numero(brl0(atual), 'gasto em ' + MESES[+mesAt.slice(5) - 1], varia === null ? '' : `<span class="${varia > 0 ? 'neg' : 'pos'}">${varia > 0 ? '▲' : '▼'} ${Math.abs(varia)}% vs ${MESES[+meses[4].slice(5) - 1]}</span>`)}${numero(brl0(media3), 'média dos 3 meses antes')}${numero(brl0(ent[5] - atual), 'sobra do mês', 'entradas − saídas')}</div>
+  <div class="lbl">Saídas mês a mês</div><div class="card">${barras(meses.map((m, i) => [MESES[+m.slice(5) - 1].slice(0, 3), sai[i], i === 5 ? 'var(--pri)' : 'var(--line2)', curto(sai[i])]))}</div>
+  <div class="lbl">Entradas mês a mês</div><div class="card">${barras(meses.map((m, i) => [MESES[+m.slice(5) - 1].slice(0, 3), ent[i], i === 5 ? 'var(--pos)' : 'var(--line2)', curto(ent[i])]))}</div>
+  <div class="lbl">Por categoria · ${MESES[+mesAt.slice(5) - 1]}</div><div class="card">${cats.length ? cats.map(([c, v]) => {
+    const a = pcAnt[c] || 0, d = a ? Math.round((v - a) / a * 100) : null;
+    return linhaBarra(`${e(c)}${d === null ? '' : `<span class="xs ${d > 0 ? 'neg' : 'pos'}"> ${d > 0 ? '▲' : '▼'}${Math.abs(d)}%</span>`}`, v, atual, corCat(c), brl(v));
+  }).join('') : '<div class="sm mut">Nenhum gasto este mês ainda.</div>'}</div>`;
+}
+function anaTreinos() {
+  const R = T('Treino_Registro'), hoje = today(), ts = T('Treinos');
+  if (!ts.length) return vazio('Monte seus treinos em Saúde › Treinos pra ver as análises.');
+  const dias = new Set(R.filter(r => B(r.feito) || r.feito === '' || r.feito === undefined).map(r => r.data));
+  const seg = addDays(hoje, -((parse(hoje).getDay() + 6) % 7));
+  const sem = [...Array(8)].map((_, i) => { const ini = addDays(seg, -7 * (7 - i)); let n = 0; for (let k = 0; k < 7; k++) if (dias.has(addDays(ini, k))) n++; return [dm(ini), n]; });
+  let prev = 0, fz = 0;
+  for (let i = 0; i < 30; i++) { const d = addDays(hoje, -i); if (treinoDoDia(d)) { if (d === hoje && !dias.has(d)) continue; prev++; if (dias.has(d)) fz++; } }
+  const mes = hoje.slice(0, 7), noMes = [...dias].filter(d => d.slice(0, 7) === mes).length;
+  let seqT = 0; { let d = dias.has(hoje) ? hoje : addDays(hoje, -1); for (let i = 0; i < 400; i++) { if (treinoDoDia(d)) { if (dias.has(d)) seqT++; else break; } d = addDays(d, -1); } }
+  const porTreino = {}; const vistos = new Set();
+  R.forEach(r => { const k = r.data + '|' + r.treino_id; if (!vistos.has(k)) { vistos.add(k); porTreino[r.treino_id] = (porTreino[r.treino_id] || 0) + 1; } });
+  const lista = Object.entries(porTreino).map(([id, n]) => [ts.find(t => t.id === id), n]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
+  const totT = lista.reduce((s, x) => s + x[1], 0);
+  return `<div class="kpis">${numero(noMes, 'treinos em ' + MESES[+mes.slice(5) - 1])}${numero(pct(fz, prev) + '%', 'constância 30 dias', `${fz} de ${prev} dias de treino`)}${numero(seqT, 'treinos seguidos')}</div>
+  <div class="lbl">Treinos por semana</div><div class="card">${barras(sem)}</div>
+  <div class="lbl">Mais feitos</div><div class="card">${lista.length ? lista.map(([t, n]) => linhaBarra(e(t.nome), n, totT, t.cor || corDe(t.id), n + (n === 1 ? ' vez' : ' vezes'))).join('') : '<div class="sm mut">Nenhum treino registrado ainda.</div>'}</div>`;
+}
+function anaMetas() {
+  const ps = projetosVivos().filter(p => p.status !== 'concluido');
+  if (!ps.length) return vazio('Crie projetos ou metas em Evolução pra ver as análises.');
+  const hoje = today(), I = T('Projetos_Itens'), C = T('Projetos_Checks');
+  const info = p => {
+    const its = I.filter(i => i.projeto_id === p.id), f = its.filter(i => B(i.feito)).length;
+    const cks = C.filter(c => c.projeto_id === p.id && B(c.feito)).map(c => c.data).sort();
+    const ult = cks.length ? cks[cks.length - 1] : '';
+    let seq = 0; { const chk = d => cks.includes(d); let d = chk(hoje) ? hoje : addDays(hoje, -1); while (chk(d) && seq < 2000) { seq++; d = addDays(d, -1); } }
+    return { p, tot: its.length, f, ult, seq, parado: p.status === 'ativo' && p.modelo === 'desafio' && (!ult || diasAte(ult) < -7) };
+  };
+  const L = ps.map(info), conc = projetosVivos().filter(p => p.status === 'concluido').length;
+  const ativos = L.filter(x => x.p.status === 'ativo'), parados = L.filter(x => x.parado || x.p.status === 'pausado');
+  const card = x => { const c = x.p.cor || corDe(x.p.id);
+    const dir = x.p.modelo === 'desafio' ? `${x.seq} seguidos` : x.tot ? `${x.f} de ${x.tot}` : STATUS[x.p.status] || '';
+    return linhaBarra(`${e(x.p.emoji || '')} ${e(x.p.nome)}<span class="xs mut"> · ${(x.p.tipo || 'projeto') === 'meta' ? 'meta' : 'projeto'}${x.ult ? ' · último check ' + dm(x.ult) : ''}</span>`, x.p.modelo === 'desafio' ? Math.min(30, x.seq) : x.f, x.p.modelo === 'desafio' ? 30 : x.tot, c, dir); };
+  return `<div class="kpis">${numero(ativos.length, 'ativos')}${numero(conc, 'concluídos')}${numero(parados.length, 'parados ou pausados')}</div>
+  <div class="lbl">Andamento</div><div class="card">${L.filter(x => !parados.includes(x)).map(card).join('') || '<div class="sm mut">Nada andando agora.</div>'}</div>
+  ${parados.length ? `<div class="lbl">Parados</div><div class="card">${parados.map(card).join('')}<p class="xs mut" style="margin:10px 0 0">Pausados, ou desafios sem check há mais de uma semana.</p></div>` : ''}`;
+}
+function vAnalises(aba) {
+  aba = ['hab', 'fin', 'treino', 'metas'].includes(aba) ? aba : (ST.anaAba || 'hab'); ST.anaAba = aba;
+  const tabs = `<div class="tabs">${[['hab', 'Hábitos'], ['fin', 'Finanças'], ['treino', 'Treinos'], ['metas', 'Metas']].map(([id, n]) => `<a href="#/analises/${id}" class="${aba === id ? 'on' : ''}">${n}</a>`).join('')}</div>`;
+  const corpo = { hab: anaHabitos, fin: anaFinancas, treino: anaTreinos, metas: anaMetas }[aba]();
+  return topo('Análises') + tabs + corpo + '<div style="height:16px"></div>';
+}
+
 /* ---------- roteador ---------- */
-const VIEWS = { inicio: vInicio, saude: vSaude, habito: vHabito, treino: vTreino, treinar: vTreinar, financas: vFinancas, categorias: vCategorias, cartoes: vCartoes, contas: vContas, caixinhas: vCaixinhas, evolucao: vEvolucao, projetos: () => vEvolucao('proj'), projeto: vProjeto, organizacao: vOrganizacao, widgets: vWidgets, contagem: vContagem, lixeira: vLixeira, perfil: vPerfil, aparencia: vAparencia, config: vConfig, backup: vBackup, ajuda: vAjuda };
+const VIEWS = { inicio: vInicio, saude: vSaude, habito: vHabito, treino: vTreino, treinar: vTreinar, financas: vFinancas, categorias: vCategorias, cartoes: vCartoes, contas: vContas, caixinhas: vCaixinhas, evolucao: vEvolucao, projetos: () => vEvolucao('proj'), projeto: vProjeto, organizacao: vOrganizacao, widgets: vWidgets, contagem: vContagem, analises: vAnalises, lixeira: vLixeira, perfil: vPerfil, aparencia: vAparencia, config: vConfig, backup: vBackup, ajuda: vAjuda };
 const MODO = new URLSearchParams(location.search).get('w'), WID = new URLSearchParams(location.search).get('id') || '';
 function render() {
   const app = $('#app');
