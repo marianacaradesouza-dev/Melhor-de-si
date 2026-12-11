@@ -207,3 +207,21 @@ nav.bn .plus{width:54px;height:54px;border-radius:50%;background:var(--pri);disp
 body.widget #app{padding:10px 10px 10px}
 body.widget .card{margin-bottom:8px}
 body.widget .frase q{font-size:17px}
+
+/* barra, widgets, contagem */
+nav.bn.prev{position:static;margin:0 0 6px;border:1px solid var(--line);border-radius:18px;padding:12px 8px 8px;z-index:auto}
+nav.bn.prev .plus{margin-top:0;width:46px;height:46px;border-width:0;cursor:default}
+.bico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.05);color:var(--acc);flex:none}
+.bico svg{width:22px;height:22px}
+.wl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-weight:700}
+.wd{display:block}
+.wbig{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:30px;line-height:1.15}
+.stk{display:flex;gap:2px;height:10px;border-radius:99px;overflow:hidden;margin-top:12px;background:rgba(255,255,255,.07)}
+.stk i{display:block;height:100%}
+.sqs{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:12px}
+.sqs i{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.07)}
+.sqs i.f{background:var(--c)}
+.sqs i.t{box-shadow:inset 0 0 0 2px var(--c)}
+.wprev{pointer-events:none}
+.wprev .card{margin-bottom:8px}
+body.widget .wd{margin-bottom:0}

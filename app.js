@@ -21,6 +21,10 @@ const DOWL = { dom: 'Domingo', seg: 'Segunda', ter: 'Terça', qua: 'Quarta', qui
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const EMOJIS = ['💀', '🎙️', '👑', '📚', '🏋️', '💧', '🐶', '🦉', '📖', '✍️', '🎬', '🏍️', '🚒', '💰', '✈️', '🎓', '🧘', '🍎', '🎨', '🎧', '💻', '🌙', '🔥', '⭐', '❤️', '🧠', '📷', '🌱', '🏠', '🎯', '⚡', '🌸'];
 const STATUS = { ideia: 'Ideia', ativo: 'Ativo', pausado: 'Pausado', concluido: 'Concluído' };
+const TIPOS = { projeto: ['Projeto', 'Projetos', 'O que você está criando.'], meta: ['Meta', 'Metas', 'O que você quer alcançar.'] };
+const TEMAS = [['disciplina', 'Disciplina'], ['coragem', 'Coragem'], ['recomeco', 'Recomeço'], ['reconhecimento', 'Reconhecimento'], ['autoestima', 'Autoestima'], ['amor', 'Amor'], ['sabedoria', 'Sabedoria'], ['biblia', 'Bíblia'], ['gratidao', 'Gratidão']];
+const nomeTema = id => (TEMAS.find(t => t[0] === id) || [0, id])[1];
+const SIMBOLOS = [['🎂', 'Aniversário'], ['🎉', 'Festa'], ['📓', 'Prova'], ['🌱', 'Parque'], ['⭐', 'Observatório'], ['✈️', 'Viagem'], ['🏆', 'Conquista'], ['🎓', 'Formatura']];
 const MODELOS = {
   desafio: { nome: 'Desafio', emoji: '🔥', desc: 'Check diário, sequência e reflexões', secoes: [['meta', 'Metas', true], ['nota', 'Reflexões', false]] },
   conteudo: { nome: 'Conteúdo', emoji: '🎙️', desc: 'Episódios, ideias e tarefas', secoes: [['episodio', 'Episódios', true], ['ideia', 'Ideias', false], ['tarefa', 'Tarefas', true]] },
@@ -326,11 +330,20 @@ function apagarProjetoDeVez(p) {
 }
 function manutencao() { gerarRecorrentes(); limparLixeira(); aplicarTema(); }
 
+const temasEscolhidos = () => String(cfg('frase_temas') || '').split(',').map(s => s.trim()).filter(Boolean);
 function frasesAtivas() {
-  const tom = cfg('frase_tom') || 'misturado';
   let f = T('Frases').filter(x => B(x.ativa) || x.ativa === '');
-  if (tom !== 'misturado') { const g = f.filter(x => x.tom === tom); if (g.length) f = g; }
+  const ts = temasEscolhidos();
+  if (ts.length) { const g = f.filter(x => ts.includes(String(x.tema || ''))); if (g.length) f = g; }
   return f;
+}
+function chipsTemas() {
+  const ts = temasEscolhidos();
+  return `<div class="chips"><button class="chip ${ts.length ? '' : 'on'}" data-act="temaFrase" data-v="">Todos</button>${TEMAS.map(([id, n]) => {
+    const c = T('Frases').filter(f => f.tema === id && (B(f.ativa) || f.ativa === '')).length;
+    return c ? `<button class="chip ${ts.includes(id) ? 'on' : ''}" data-act="temaFrase" data-v="${id}">${n} <span class="xs" style="opacity:.7">${c}</span></button>`
+      : `<span class="chip" style="opacity:.45">${n} <span class="xs">em breve</span></span>`;
+  }).join('')}</div>`;
 }
 function fraseDoDia() {
   const f = frasesAtivas();
@@ -347,6 +360,19 @@ const IC = {
   cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M16 15h2"/></svg>',
   proj: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>'
 };
+const svgP = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const ATALHOS = {
+  inicio: ['Início', IC.casa, 'inicio', p => p === 'inicio' || p === ''],
+  saude: ['Saúde', IC.cor, 'saude', p => /^(saude|treino|treinar)/.test(p)],
+  evolucao: ['Evolução', svgP('M12 10a6 6 0 0 0-6-6H3v2a6 6 0 0 0 6 6h3M12 14a6 6 0 0 1 6-6h3v1a6 6 0 0 1-6 6h-3M12 20V10'), 'evolucao', p => /^(evolucao|projeto|habito|lixeira)/.test(p)],
+  treinos: ['Treinos', svgP('M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12'), 'saude/treinos', p => /^(saude\/treinos|treino|treinar)/.test(p)],
+  alimentacao: ['Alimentação', svgP('M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 2-2 6 0 8v10'), 'saude/alimentacao', p => /^saude\/alimentacao/.test(p)],
+  financas: ['Finanças', IC.cart, 'financas', p => /^(financas|categorias|cartoes|contas|caixinhas)/.test(p)],
+  widgets: ['Widgets', svgP('M3 3h8v8H3zM13 3h8v8h-8zM3 13h18v8H3z'), 'widgets', p => /^(widgets|contagem)/.test(p)],
+  perfil: ['Perfil', svgP('M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6'), 'perfil', p => /^perfil/.test(p)]
+};
+const BARRA_PADRAO = ['inicio', 'saude', 'financas', 'evolucao'];
+const barra = () => { const b = String(cfg('barra') || '').split(',').map(s => s.trim()).filter(x => ATALHOS[x]); return b.length ? b.slice(0, 4) : BARRA_PADRAO; };
 function topo(titulo, opt = {}) {
   const nome = pf('nome') || '';
   const foto = pf('foto_url');
@@ -354,14 +380,13 @@ function topo(titulo, opt = {}) {
   return `<div class="top">${esq}<div class="ttl">${e(titulo)}</div><span class="sync"></span>
     ${opt.voltar ? '' : `<a class="avatar" href="#/perfil">${foto ? `<img data-img="${e(foto)}" alt="">` : e((nome.match(/\b\w/g) || ['M', 'S']).slice(0, 2).join('').toUpperCase())}</a>`}</div>`;
 }
-function navBar(r) {
-  const a = (h, ic, t, on) => `<a href="#/${h}" class="${on ? 'on' : ''}">${ic}<span>${t}</span></a>`;
-  return `<nav class="bn">${a('inicio', IC.casa, 'Início', r === 'inicio')}${a('saude', IC.cor, 'Saúde', /saude|habito|treino/.test(r))}
-  <button class="plus" data-act="rapido" aria-label="Adicionar">+</button>
-  ${a('financas', IC.cart, 'Finanças', /financas|categorias|cartoes|contas|caixinhas/.test(r))}${a('projetos', IC.proj, 'Projetos', /projeto|lixeira/.test(r))}</nav>`;
+function navBar(p, prev) {
+  const b = barra(), ativo = b.find(id => ATALHOS[id][3](p)), meio = Math.ceil(b.length / 2);
+  const a = id => { const [t, ic, h] = ATALHOS[id]; return `<a href="#/${h}" class="${id === ativo ? 'on' : ''}">${ic}<span>${t}</span></a>`; };
+  return `<nav class="bn${prev ? ' prev' : ''}">${b.slice(0, meio).map(a).join('')}<button class="plus" ${prev ? '' : 'data-act="rapido"'} aria-label="Adicionar">+</button>${b.slice(meio).map(a).join('')}</nav>`;
 }
 function cardFrase(f, widget) {
-  return `<div class="card frase"><q>${e(f.texto)}</q>
+  return `<div class="card frase">${f.tema ? `<div class="wl" style="margin-bottom:6px">${e(nomeTema(f.tema))}</div>` : ''}<q>${e(f.texto)}</q>
   <div class="row aut"><span>— ${e(f.autor || '')}</span><span class="sp"></span>
   ${f.id ? `<button class="btn sm ghost" data-act="favFrase" data-id="${e(f.id)}">${B(f.favorita) ? '♥' : '♡'}</button>` : ''}
   <button class="btn sm ghost" data-act="outraFrase">Outra frase</button>${widget ? `<a class="btn sm ghost" href="./" target="_blank">App</a>` : ''}</div></div>`;
@@ -402,7 +427,7 @@ const tileProjeto = (p, size = 48) => {
 };
 
 /* ---------- telas ---------- */
-let ST = { habMes: {}, finMes: null, projFiltro: 'todos', projMes: {}, saudeAba: 'habitos' };
+let ST = { habMes: {}, finMes: null, projFiltro: 'todos', projMes: {}, saudeAba: 'treinos', evoAba: 'proj', ctTab: 'agenda', ctSim: '📓', ctSel: null };
 let TA = null, timerTA = null;
 
 function vInicio() {
@@ -425,19 +450,19 @@ function vInicio() {
   ${ag.length ? `<div class="lbl">Hoje na agenda</div><div class="card">${ag.map((a, i) => `<div class="ag"><div class="h">${a.inicio || 'dia todo'}</div><b style="background:${VIVID[i % 8]}"></b><div>${e(a.titulo)}${a.fim ? `<div class="xs mut">até ${a.fim}</div>` : ''}</div></div>`).join('')}</div>` : ''}
   ${tr ? `<div class="lbl">Treino de hoje</div><div class="card row" style="border-left:4px solid ${e(tr.cor || '#FF4D5E')}"><div class="sp"><b>${e(tr.nome)}</b><div class="sm mut">${e(tr.resumo || '')}</div></div>
      ${trFeito ? '<span class="chip on">Feito ✓</span>' : `<a class="btn sm" href="#/treinar/${e(tr.id)}">Treinar</a>`}</div>` : ''}
-  <div class="lbl">Hábitos de hoje <a href="#/saude">ver todos →</a></div>
+  <div class="lbl">Hábitos de hoje <a href="#/evolucao/hab">ver todos →</a></div>
   ${habs.length ? prog(nf, habs.length) + habs.map(h => cardHabito(h, hoje)).join('') : vazio('Nenhum hábito pra hoje.', '<button class="btn sm" data-act="novoHabito">Criar hábito</button>')}
   <div class="lbl">Finanças de ${MESES[+m.slice(5) - 1]} <a href="#/financas">abrir →</a></div>
   <a href="#/financas" class="sum3" style="display:grid"><div><span>Entrou</span><b class="pos">${brl(ent)}</b></div><div><span>Saiu</span><b class="neg">${brl(sai)}</b></div><div><span>Sobrou</span><b>${brl(ent - sai)}</b></div></a>
-  ${projs.length ? `<div class="lbl">Meus projetos <a href="#/projetos">todos →</a></div><div class="chips">${projs.map(p => `<a class="chip" href="#/projeto/${e(p.id)}"><i style="background:${e(p.cor || corDe(p.id))}"></i>${e(p.emoji || '')} ${e(p.nome)}</a>`).join('')}</div>` : ''}
+  ${projs.length ? `<div class="lbl">Meus projetos <a href="#/evolucao">todos →</a></div><div class="chips">${projs.map(p => `<a class="chip" href="#/projeto/${e(p.id)}"><i style="background:${e(p.cor || corDe(p.id))}"></i>${e(p.emoji || '')} ${e(p.nome)}</a>`).join('')}</div>` : ''}
   <div style="height:20px"></div>`;
 }
 
 function vSaude(aba) {
-  aba = aba || ST.saudeAba || 'habitos'; ST.saudeAba = aba;
-  const tabs = `<div class="tabs"><a href="#/saude/habitos" class="${aba === 'habitos' ? 'on' : ''}">Hábitos</a><a href="#/saude/treinos" class="${aba === 'treinos' ? 'on' : ''}">Treinos</a><a href="#/saude/alimentacao" class="${aba === 'alimentacao' ? 'on' : ''}">Alimentação</a></div>`;
-  const corpo = aba === 'treinos' ? abaTreinos() : aba === 'alimentacao' ? abaAlimentacao() : abaHabitos();
-  return topo('Saúde') + tabs + corpo;
+  if (aba === 'habitos') { setTimeout(() => location.replace('#/evolucao/hab'), 0); return ''; }
+  aba = aba === 'alimentacao' || aba === 'treinos' ? aba : (ST.saudeAba === 'alimentacao' ? 'alimentacao' : 'treinos'); ST.saudeAba = aba;
+  const tabs = `<div class="tabs"><a href="#/saude/treinos" class="${aba === 'treinos' ? 'on' : ''}">Treinos</a><a href="#/saude/alimentacao" class="${aba === 'alimentacao' ? 'on' : ''}">Alimentação</a></div>`;
+  return topo('Saúde') + tabs + (aba === 'alimentacao' ? abaAlimentacao() : abaTreinos());
 }
 function abaHabitos() {
   const hoje = today();
@@ -674,18 +699,21 @@ function vCaixinhas() {
     `<button class="btn ghost full" data-act="editCaixinha">+ Nova caixinha</button>`;
 }
 
-function vProjetos() {
-  const f = ST.projFiltro;
-  const ps = projetosVivos().filter(p => f === 'todos' || p.status === f);
+function vEvolucao(aba) {
+  aba = ['proj', 'meta', 'hab'].includes(aba) ? aba : (ST.evoAba || 'proj'); ST.evoAba = aba;
+  const tabs = `<div class="tabs">${[['proj', 'Projetos'], ['meta', 'Metas'], ['hab', 'Hábitos']].map(([id, n]) => `<a href="#/evolucao/${id}" class="${aba === id ? 'on' : ''}">${n}</a>`).join('')}</div>`;
+  if (aba === 'hab') return topo('Evolução') + tabs + abaHabitos();
+  const tipo = aba === 'meta' ? 'meta' : 'projeto', f = ST.projFiltro;
+  const ps = projetosVivos().filter(p => (p.tipo || 'projeto') === tipo && (f === 'todos' || p.status === f));
   const lix = T('Projetos').filter(p => p.excluido_em).length;
-  return topo('Meus projetos') + `<div class="chips" style="margin-bottom:14px">${['todos', ...Object.keys(STATUS)].map(s => `<button class="chip ${f === s ? 'on' : ''}" data-act="projFiltro" data-v="${s}">${s === 'todos' ? 'Todos' : STATUS[s]}</button>`).join('')}</div>
-  ${ps.length ? `<div class="pgrid">${ps.map(p => {
-    return `<a class="pcard" href="#/projeto/${e(p.id)}">${p.capa_url && p.icone !== 'capa' ? `<div class="cap" data-img="${e(p.capa_url)}"></div>` : ''}
+  const novo = `<button class="btn sm" data-act="novoProjeto" data-v="${tipo}">Criar ${tipo === 'meta' ? 'meta' : 'projeto'}</button>`;
+  return topo('Evolução') + tabs + `<p class="mut sm" style="margin:0 0 10px">${TIPOS[tipo][2]}</p>
+  <div class="chips" style="margin-bottom:14px">${['todos', ...Object.keys(STATUS)].map(s => `<button class="chip ${f === s ? 'on' : ''}" data-act="projFiltro" data-v="${s}">${s === 'todos' ? 'Todos' : STATUS[s]}</button>`).join('')}</div>
+  ${ps.length ? `<div class="pgrid">${ps.map(p => `<a class="pcard" href="#/projeto/${e(p.id)}">${p.capa_url && p.icone !== 'capa' ? `<div class="cap" data-img="${e(p.capa_url)}"></div>` : ''}
     ${tileProjeto(p)}<b>${e(p.nome)}</b><span class="badge ${e(p.status)}">${e(STATUS[p.status] || p.status || '')}</span>
-    ${p.proximo_passo ? `<div class="xs mut">Próximo: ${e(p.proximo_passo)}</div>` : ''}</a>`;
-  }).join('')}</div>` : vazio('Nenhum projeto aqui.', '<button class="btn sm" data-act="novoProjeto">Criar projeto</button>')}
+    ${p.proximo_passo ? `<div class="xs mut">Próximo: ${e(p.proximo_passo)}</div>` : ''}</a>`).join('')}</div>` : vazio(tipo === 'meta' ? 'Nenhuma meta aqui.' : 'Nenhum projeto aqui.', novo)}
   <div style="text-align:center;margin-top:18px"><a class="sm mut" href="#/lixeira">🗑 Lixeira${lix ? ` (${lix})` : ''}</a></div>
-  <button class="fab" data-act="novoProjeto" aria-label="Novo projeto">+</button>`;
+  <button class="fab" data-act="novoProjeto" data-v="${tipo}" aria-label="Criar">+</button>`;
 }
 function vProjeto(id) {
   const p = T('Projetos').find(x => x.id === id);
@@ -767,11 +795,10 @@ function vAparencia() {
 function vConfig() {
   const c = conn();
   const ult = DB.meta.ultima ? new Date(DB.meta.ultima).toLocaleString('pt-BR') : 'nunca';
-  const base = location.origin + location.pathname;
-  const wurl = w => c.url ? `${base}?w=${w}#u=${encodeURIComponent(c.url)}&k=${encodeURIComponent(c.k)}` : '';
-  const tom = cfg('frase_tom') || 'misturado';
   return topo('Configurações', { voltar: true }) + `
-  <a class="card row" href="#/aparencia" style="display:flex"><span style="font-size:22px">🎨</span><div class="sp"><b>Aparência</b><div class="xs mut">Cores, fundo e fotos</div></div><span class="mut">›</span></a>
+  <a class="card row" href="#/aparencia" style="display:flex"><span style="font-size:22px">🎨</span><div class="sp"><b>Aparência</b><div class="xs mut">Fundo e cores do app</div></div><span class="mut">›</span></a>
+  <a class="card row" href="#/organizacao" style="display:flex"><span style="font-size:22px">🧭</span><div class="sp"><b>Organização</b><div class="xs mut">Atalhos da barra de baixo</div></div><span class="mut">›</span></a>
+  <a class="card row" href="#/widgets" style="display:flex"><span style="font-size:22px">🧩</span><div class="sp"><b>Widgets</b><div class="xs mut">Seus números na tela inicial do celular</div></div><span class="mut">›</span></a>
   <div class="lbl">Conexão com a planilha</div><div class="card">
    <label class="f" style="margin-top:0">Endereço do app da planilha</label><input id="cUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${e(c.url || '')}">
    <label class="f">Chave</label><input id="cK" placeholder="a chave da aba Config" value="${e(c.k || '')}">
@@ -787,12 +814,8 @@ function vConfig() {
    <p class="xs mut" style="margin-top:0">Só funciona se o CallMeBot abrir vaga. Com o canal de avisos criado, os lembretes vão por ele.</p>
    <label class="f">Seu número (com +55 e DDD)</label><input inputmode="tel" placeholder="+55 11 9…" value="${e(cfg('whatsapp_numero'))}" data-on="cfg" data-f="whatsapp_numero">
    <label class="f">Chave do CallMeBot</label><input placeholder="chega por WhatsApp na ativação" value="${e(cfg('whatsapp_apikey'))}" data-on="cfg" data-f="whatsapp_apikey"></div>
-  <div class="lbl">Frases</div><div class="card"><div class="seg">${['misturado', 'provocador', 'acolhedor'].map(t => `<button class="${tom === t ? 'on' : ''}" data-act="tomFrase" data-v="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>
-   <p class="xs mut">${frasesAtivas().length} frases ativas · ${T('Frases').filter(f => B(f.favorita)).length} favoritas</p><button class="btn ghost full" data-act="novaFrase">+ Nova frase</button></div>
-  <div class="lbl">Widgets (Widgetify)</div><div class="card sm">${c.url ? `<p style="margin-top:0">Copie e cole no Widgetify como <b>site</b>:</p>
-   <button class="btn ghost full" data-act="copiar" data-v="${e(wurl('frase'))}">Copiar link: Frase do dia</button><div style="height:8px"></div>
-   <button class="btn ghost full" data-act="copiar" data-v="${e(wurl('habitos'))}">Copiar link: Hábitos de hoje</button>
-   <p class="xs mut">Esses links têm sua chave. Não mande pra ninguém.</p>` : '<span class="mut">Conecte a planilha primeiro.</span>'}</div>
+  <div class="lbl">Temas das frases</div><div class="card">${chipsTemas()}
+   <p class="xs mut">Marque um tema, vários ou deixe em Todos. ${frasesAtivas().length} frases no sorteio · ${T('Frases').filter(f => B(f.favorita)).length} favoritas</p><button class="btn ghost full" data-act="novaFrase">+ Nova frase</button></div>
   <div style="height:16px"></div>`;
 }
 function vBackup() {
@@ -810,9 +833,168 @@ function vAjuda() {
     ['💳', 'Parcelado', 'No + escolha "Parcelado": as parcelas vão pros meses certos e aparecem nas faturas futuras.'],
     ['🔁', 'Conta fixa', 'Escolha "Fixa": ela se lança sozinha (semanal, mensal, trimestral, semestral ou anual).'],
     ['🗑', 'Lixeira', 'Projeto excluído fica 30 dias na lixeira antes de sumir.'],
-    ['📲', 'Instalar', 'No Chrome: menu ⋮ › "Adicionar à tela inicial". Vira app com ícone.']
+    ['📲', 'Instalar', 'No Chrome: menu ⋮ › "Adicionar à tela inicial". Vira app com ícone.'],
+    ['🧩', 'Widgets', 'Em Widgets, toque em "Copiar link" e cole no app Widgetify como site.'],
+    ['🧭', 'Barra de baixo', 'Em Configurações › Organização você escolhe os 4 atalhos.']
   ];
   return topo('Ajuda', { voltar: true }) + `<div class="card list">${it.map(([i, t, d]) => `<div class="li" style="align-items:flex-start"><span style="font-size:22px">${i}</span><div><b>${t}</b><div class="sm mut">${d}</div></div></div>`).join('')}</div>`;
+}
+
+function vOrganizacao() {
+  const b = barra(), meio = Math.ceil(b.length / 2);
+  const lista = b.concat(Object.keys(ATALHOS).filter(x => !b.includes(x)));
+  const seta = (id, n, off, txt, rot) => `<button class="ibtn" style="width:34px;height:34px;${off ? 'opacity:.3' : ''}" data-act="barraMover" data-id="${id}" data-n="${n}" ${off ? 'disabled' : ''} aria-label="${rot}">${txt}</button>`;
+  return topo('Organização', { voltar: true }) + `<p class="sm mut">Escolha até 4 atalhos pra barra de baixo. O botão + do meio fica sempre.</p>
+  <div class="lbl">Prévia da barra <span class="mut sm">${b.length} de 4</span></div>${navBar('', true)}
+  <div class="lbl">Atalhos</div><div class="card list">${lista.map(id => {
+    const [t, ic] = ATALHOS[id], i = b.indexOf(id), on = i >= 0, cheio = !on && b.length >= 4;
+    return `<div class="li" style="${cheio ? 'opacity:.55' : ''}"><span class="bico">${ic}</span><div class="sp"><b>${t}</b><div class="xs mut">${on ? `${i + 1}º · ${i < meio ? 'esquerda' : 'direita'}` : cheio ? 'Tire um pra colocar este' : 'Fora da barra'}</div></div>
+    ${on ? seta(id, -1, i === 0, '↑', 'Subir') + seta(id, 1, i === b.length - 1, '↓', 'Descer') : ''}
+    <button class="chip ${on ? 'on' : ''}" data-act="barraTog" data-id="${id}">${on ? 'Na barra' : 'Colocar'}</button></div>`;
+  }).join('')}</div><p class="xs mut">Salva sozinho. Vale no celular e no computador.</p>`;
+}
+
+/* ---------- widgets ---------- */
+const contagens = () => { try { const l = JSON.parse(cfg('contagens') || '[]'); return Array.isArray(l) ? l : []; } catch (err) { return []; } };
+const salvarContagens = l => setCfg('contagens', JSON.stringify(l));
+const diasAte = ds => Math.round((parse(ds) - parse(today())) / 86400000);
+const wVazio = t => `<div class="card wd"><div class="sm mut">${t}</div></div>`;
+const WIDGETS = [
+  ['frase', 'Frase do dia', '4×2', 'Uma frase dos temas que você escolher.'],
+  ['gastos', 'Gastos do mês', '2×2', 'Quanto saiu no mês, por categoria, com as mesmas cores de Finanças.'],
+  ['sonho', 'Meu sonho', '4×2', 'Quanto você já juntou na caixinha do seu sonho.', 'caixinha'],
+  ['habitos', 'Hábitos de hoje', '4×4', 'A lista de hábitos do dia, com o check.'],
+  ['seq', 'Sequência de hábitos', '4×2', 'Um quadradinho por dia que acende quando você cumpre o hábito. Hoje fica contornado.', 'habito'],
+  ['contagem', 'Contagem regressiva', '2×2', 'Quantos dias faltam pra um evento, com o símbolo que você escolher no fim da barra.', 'contagem'],
+  ['treino', 'Treino de hoje', '2×2', 'O treino do dia, com atalho direto pro Treinar agora.'],
+  ['conta', 'Próxima conta', '2×2', 'A conta que vence primeiro, com valor e quantos dias faltam.'],
+  ['agua', 'Água e refeições', '2×2', 'Quanto de água você já bebeu e quantas refeições do plano já fez.'],
+  ['projeto', 'Projeto em foco', '4×2', 'Um projeto que você escolher, com a sequência e o check de hoje.', 'projeto']
+];
+function wGastos() {
+  const m = today().slice(0, 7), S = lancs().filter(l => String(l.data).slice(0, 7) === m && l.tipo !== 'entrada');
+  const tot = S.reduce((s, l) => s + num(l.valor), 0), pc = {};
+  S.forEach(l => { const c = l.categoria || 'Outros'; pc[c] = (pc[c] || 0) + num(l.valor); });
+  const cats = Object.entries(pc).sort((a, b) => b[1] - a[1]);
+  return `<a class="card wd" href="./#/financas" target="_blank"><div class="wl">${MESES[+m.slice(5) - 1]}</div><div class="wbig">${brl(tot)}</div><div class="xs mut">gastos</div>
+  <div class="stk">${cats.map(([c, v]) => `<i style="flex:${v};background:${e(corCat(c))}"></i>`).join('')}</div>
+  ${cats.length ? `<div class="xs mut" style="margin-top:8px">${cats.slice(0, 3).map(([c, v]) => `<span style="color:${e(corCat(c))}">●</span> ${e(c)} ${Math.round(v / tot * 100)}%`).join(' · ')}</div>` : ''}</a>`;
+}
+function wSonho(id) {
+  const cx = T('Fin_Caixinhas'), c = cx.find(x => x.id === id) || cx[0];
+  if (!c) return wVazio('Crie uma caixinha em Finanças › Caixinhas.');
+  const cor = c.cor || corDe(c.id), meta = num(c.meta_valor), g = num(c.guardado), p = meta ? Math.min(100, Math.round(g / meta * 100)) : 0;
+  return `<a class="card wd" href="./#/caixinhas" target="_blank"><div class="row"><div class="tile" style="border-color:${e(cor)};background:${tint(cor)}">${e(c.emoji || '💰')}</div>
+  <div class="sp"><div class="wl">Meu sonho</div><b>${e(c.nome)}</b></div>${meta ? `<div class="wbig" style="color:${e(cor)}">${p}%</div>` : ''}</div>
+  ${meta ? `<div class="bar" style="margin-top:12px"><i style="width:${p}%;background:${e(cor)}"></i></div>` : ''}<div class="xs mut" style="margin-top:6px">${brl(g)}${meta ? ' de ' + brl(meta) : ' guardados'}</div></a>`;
+}
+function wHabitos() {
+  const hoje = today(), habs = habitosAtivos().filter(h => doDia(h, hoje) || feito(h.id, hoje)), nf = habs.filter(h => feito(h.id, hoje)).length;
+  return `<div class="row" style="margin-bottom:8px"><b class="disp sp">Hábitos de hoje</b>${MODO ? '<span class="sync"></span>' : ''}</div>${prog(nf, habs.length)}${habs.map(h => cardHabito(h, hoje)).join('') || '<div class="empty">Nada pra hoje.</div>'}`;
+}
+function wSeq(id) {
+  const hs = habitosAtivos(), h = hs.find(x => x.id === id) || hs[0];
+  if (!h) return wVazio('Crie um hábito em Evolução › Hábitos.');
+  const c = h.cor || corDe(h.id), hoje = today(), s = sequencia(h), dias = [...Array(14)].map((_, i) => addDays(hoje, i - 13));
+  return `<div class="card wd" style="--c:${e(c)}"><div class="row"><div class="sp"><div class="wl">Sequência</div><div class="row" style="gap:8px;align-items:baseline"><span class="wbig">${s}</span><span class="sm mut">${s === 1 ? 'dia seguido' : 'dias seguidos'}</span></div>
+  <div class="sm">${e(h.emoji || '')} ${e(h.nome)}</div></div><button class="ck ${feito(h.id, hoje) ? 'on' : ''}" data-act="hab" data-id="${e(h.id)}" data-d="${hoje}" aria-label="Marcar">✓</button></div>
+  <div class="sqs">${dias.map(d => `<i class="${feito(h.id, d) ? 'f' : ''} ${d === hoje ? 't' : ''}"></i>`).join('')}</div></div>`;
+}
+function wContagemHtml(ev) {
+  if (!ev || !ev.data) return `<div class="card wd"><div class="wl">Faltam</div><div class="wbig">–</div><div class="row" style="margin-top:10px;gap:8px"><div class="bar sp"><i style="width:0"></i></div><span style="font-size:20px;opacity:.55">${e((ev && ev.sim) || '⭐')}</span></div><div class="sm" style="margin-top:6px">${e((ev && ev.nome) || 'Escolha um evento')}</div></div>`;
+  const n = diasAte(ev.data), cri = ev.criado || today();
+  const tot = Math.max(1, Math.round((parse(ev.data) - parse(cri)) / 86400000));
+  const p = n <= 0 ? 100 : Math.max(3, Math.min(100, Math.round((tot - n) / tot * 100)));
+  return `<div class="card wd"><div class="wl">${n > 0 ? 'Faltam' : n === 0 ? 'É hoje!' : 'Já foi'}</div>
+  <div class="row" style="gap:8px;align-items:baseline">${n > 0 ? `<span class="wbig">${n}</span><span class="sm mut">${n === 1 ? 'dia' : 'dias'}</span>` : `<span class="wbig">${n === 0 ? '🎉' : '✓'}</span>`}</div>
+  <div class="row" style="margin-top:10px;gap:8px"><div class="bar sp"><i style="width:${p}%;background:var(--acc)"></i></div><span style="font-size:20px;${n === 0 ? '' : 'opacity:.6'}">${e(ev.sim || '⭐')}</span></div>
+  <div class="sm" style="margin-top:6px">${e(ev.nome || 'Nome do evento')} <span class="xs mut">· ${dm(ev.data)}</span></div></div>`;
+}
+const wContagem = id => { const l = contagens(); return wContagemHtml(l.find(x => x.id === id) || l[0]); };
+function wTreino() {
+  const hoje = today(), t = treinoDoDia(hoje);
+  if (!t) return `<div class="card wd"><div class="wl">Treino de hoje</div><b style="font-size:18px">Descanso 😌</b><div class="xs mut">Nenhum treino pra hoje.</div></div>`;
+  const n = exercicios(t.id).length, ok = T('Treino_Registro').some(r => r.data === hoje && r.treino_id === t.id);
+  return `<div class="card wd" style="border-left:4px solid ${e(t.cor || '#FF4D5E')}"><div class="wl">Treino de hoje</div><b style="font-size:18px">${e(t.nome)}</b>
+  <div class="xs mut">${e(DOWL[t.dia_semana] || '')}${t.duracao_min ? ' · ' + e(t.duracao_min) + ' min' : ''}${n ? ' · ' + n + ' exercícios' : ''}</div>
+  <div style="margin-top:10px">${ok ? '<span class="chip on">Feito ✓</span>' : `<a class="btn sm" href="./#/treinar/${e(t.id)}" target="_blank">Treinar agora</a>`}</div></div>`;
+}
+function wConta() {
+  const c = proximasContas().find(x => x.tipo !== 'entrada');
+  if (!c) return `<div class="card wd"><div class="wl">Próxima conta</div><div class="sm mut">Nada vencendo nos próximos 30 dias 🙌</div></div>`;
+  const n = diasAte(c.data);
+  return `<a class="card wd" href="./#/financas" target="_blank"><div class="wl">Próxima conta</div><div class="sm">${e(c.descricao)} · dia ${+c.data.slice(8)}</div><div class="wbig">${brl(c.valor)}</div>
+  <div class="xs" style="color:${n <= 3 ? 'var(--neg)' : 'var(--mut)'}">vence ${n === 1 ? 'amanhã' : 'em ' + n + ' dias'}</div></a>`;
+}
+function wAgua() {
+  const hoje = today(), reg = id => acha('Refeicoes_Registro', hoje + '|' + id);
+  const agua = num((reg('agua') || {}).quantidade_l), meta = num(pf('meta_agua_l')) || 3;
+  const plano = T('Refeicoes_Plano').filter(r => B(r.ativo) || r.ativo === ''), fz = plano.filter(r => reg(r.id) && B(reg(r.id).feito)).length;
+  const f = n => n.toLocaleString('pt-BR');
+  return `<div class="card wd"><div class="wl">Hoje</div>
+  <div class="row" style="margin-top:6px"><b class="sp">Água 💧</b><span class="sm">${f(agua)} de ${f(meta)} L</span></div><div class="bar" style="margin:6px 0 10px"><i style="width:${Math.min(100, Math.round(agua / meta * 100))}%;background:#3A86FF"></i></div>
+  <div class="row"><b class="sp">Refeições 🍽</b><span class="sm">${fz} de ${plano.length}</span></div><div class="bar" style="margin:6px 0 10px"><i style="width:${plano.length ? Math.round(fz / plano.length * 100) : 0}%;background:#FFB703"></i></div>
+  <button class="btn sm ghost full" data-act="agua" data-n="0.25">+ 1 copo d'água</button></div>`;
+}
+function wProjeto(id) {
+  const ps = projetosVivos(), p = ps.find(x => x.id === id) || ps.find(x => x.modelo === 'desafio') || ps[0];
+  if (!p) return wVazio('Crie um projeto em Evolução.');
+  const c = p.cor || corDe(p.id), hoje = today();
+  const chk = ds => { const r = acha('Projetos_Checks', ds + '|' + p.id + '|dia'); return !!(r && B(r.feito)); };
+  let seq = 0; { let d = chk(hoje) ? hoje : addDays(hoje, -1); while (chk(d) && seq < 2000) { seq++; d = addDays(d, -1); } }
+  const mes = hoje.slice(0, 7), nd = +hoje.slice(8), fz = [...Array(nd)].filter((_, i) => chk(mes + '-' + pad(i + 1))).length;
+  const its = T('Projetos_Itens').filter(i => i.projeto_id === p.id && !B(i.feito) && (i.tipo === 'meta' || i.tipo === 'tarefa' || i.tipo === 'episodio' || i.tipo === 'capitulo')).slice(0, 3);
+  return `<div class="card wd" style="--c:${e(c)}"><div class="row">${tileProjeto(p, 40)}<div class="sp" style="min-width:0"><div class="wl">Projeto em foco</div><b>${e(p.nome)}</b>
+  <div class="xs mut">${p.modelo === 'desafio' ? `${seq} ${seq === 1 ? 'dia seguido' : 'dias seguidos'} · ${fz} de ${nd} dias cumpridos` : e(p.proximo_passo ? 'Próximo: ' + p.proximo_passo : STATUS[p.status] || '')}</div></div>
+  ${p.modelo === 'desafio' ? `<button class="ck ${chk(hoje) ? 'on' : ''}" data-act="projCheck" data-id="${e(p.id)}" data-d="${hoje}" aria-label="Check de hoje">✓</button>` : ''}</div>
+  ${its.length ? `<div class="chips" style="margin-top:10px">${its.map(i => `<span class="chip">${e(i.titulo)}</span>`).join('')}</div>` : ''}</div>`;
+}
+function widget(w, id) {
+  const f = { frase: () => cardFrase(fraseDoDia(), true), gastos: wGastos, sonho: wSonho, habitos: wHabitos, seq: wSeq, contagem: wContagem, treino: wTreino, conta: wConta, agua: wAgua, projeto: wProjeto }[w];
+  return f ? f(id) : wHabitos();
+}
+function seletor(w, tipo, id) {
+  if (!tipo) return '';
+  if (tipo === 'contagem') {
+    const l = contagens();
+    return `<div class="row" style="gap:8px">${l.length ? `<select class="sp" data-on="cfgR" data-f="w_contagem">${l.map(x => `<option value="${e(x.id)}" ${x.id === id ? 'selected' : ''}>${e(x.sim)} ${e(x.nome)} · ${dm(x.data)}</option>`).join('')}</select>` : ''}<a class="btn sm ${l.length ? 'ghost' : 'full'}" href="#/contagem">${l.length ? '+ Evento' : 'Escolher evento'}</a></div>`;
+  }
+  const ops = tipo === 'habito' ? habitosAtivos().map(h => [h.id, (h.emoji || '') + ' ' + h.nome]) : tipo === 'caixinha' ? T('Fin_Caixinhas').map(c => [c.id, (c.emoji || '💰') + ' ' + c.nome]) : projetosVivos().map(p => [p.id, (p.emoji || '') + ' ' + p.nome]);
+  if (ops.length < 2) return '';
+  return `<select data-on="cfgR" data-f="w_${w}">${ops.map(([v, t]) => `<option value="${e(v)}" ${v === id ? 'selected' : ''}>${e(t)}</option>`).join('')}</select>`;
+}
+function vWidgets() {
+  const c = conn(), base = location.origin + location.pathname;
+  const link = (w, id) => `${base}?w=${w}${id ? '&id=' + encodeURIComponent(id) : ''}#u=${encodeURIComponent(c.url || '')}&k=${encodeURIComponent(c.k || '')}`;
+  return topo('Widgets', { voltar: true }) + `<p class="sm mut" style="margin-top:0">Coloque seus números na tela inicial do celular, sem precisar abrir o app.</p>
+  ${c.url ? '' : '<div class="card sm" style="border-color:var(--pri)">Conecte a planilha em Configurações pra poder copiar os links.</div>'}
+  ${WIDGETS.map(([w, nome, tam, desc, tipo]) => {
+    const id = tipo ? String(cfg('w_' + w) || '') : '';
+    return `<div class="lbl">${nome} <span class="mut sm">${tam}</span></div><div class="wprev">${widget(w, id)}</div>
+    ${w === 'frase' ? `<div class="card"><div class="wl" style="margin-bottom:8px">Temas das frases</div>${chipsTemas()}<p class="xs mut" style="margin-bottom:0">Marque um tema, vários ou deixe em Todos. Vale na hora.</p></div>` : ''}
+    ${seletor(w, tipo, id)}<p class="xs mut" style="margin:8px 2px">${desc}</p>
+    ${c.url ? `<button class="btn ghost full" data-act="copiar" data-v="${e(link(w, id))}">Copiar link pro Widgetify</button>` : ''}`;
+  }).join('')}
+  <div class="card xs mut" style="margin-top:22px"><b style="color:var(--tx);font-size:14px">Como pôr na tela inicial</b><ol style="padding-left:18px;margin:8px 0;line-height:1.7"><li>Instale o app grátis <b>Widgetify</b></li><li>Aqui, toque em <b>Copiar link</b> no widget que quiser</li><li>No Widgetify, crie um widget do tipo <b>site</b> e cole o link</li></ol>Esses links têm sua chave. Não mande pra ninguém.</div>`;
+}
+function vContagem() {
+  const hoje = today(), vistos = new Set(), ag = [];
+  (DB.agenda || []).filter(a => a.dia > hoje).forEach(a => { const k = a.titulo + '|' + a.dia; if (!vistos.has(k)) { vistos.add(k); ag.push(a); } });
+  const tab = ST.ctTab, s = ST.ctSel || {}, l = contagens();
+  return topo('Contagem regressiva', { voltar: true }) + `
+  <div class="tabs"><a href="#" data-act="ctTab" data-v="agenda" class="${tab === 'agenda' ? 'on' : ''}">Do Google Agenda</a><a href="#" data-act="ctTab" data-v="novo" class="${tab === 'novo' ? 'on' : ''}">Criar evento</a></div>
+  ${tab === 'agenda' ? `<div class="lbl">Próximos eventos</div>${ag.length ? `<div class="card list">${ag.slice(0, 40).map(a => {
+    const on = s.nome === a.titulo && s.data === a.dia, n = diasAte(a.dia);
+    return `<button class="li" style="width:100%;text-align:left" data-act="ctPick" data-n="${e(a.titulo)}" data-d="${a.dia}"><span class="ck ${on ? 'on' : ''}" style="--c:var(--acc);width:26px;height:26px;font-size:12px;flex:none">✓</span><div class="sp"><b>${e(a.titulo)}</b><div class="xs mut">${dataLonga(a.dia)} · faltam ${n} ${n === 1 ? 'dia' : 'dias'}</div></div></button>`;
+  }).join('')}</div>` : vazio('Nenhum evento nos próximos meses no seu Google Agenda. Crie um na aba ao lado.')}`
+    : `<label class="f">Nome do evento</label><input id="ctNome" value="${e(s.nome || '')}" placeholder="Ex.: Prova de matemática" data-on="ctCampo">
+  <label class="f">Data</label><input id="ctData" type="date" min="${hoje}" value="${e(s.data || '')}" data-on="ctCampo">`}
+  <div class="lbl">Símbolo no fim da barra</div><div class="emo">${SIMBOLOS.map(([ch, n]) => `<button class="${ST.ctSim === ch ? 'on' : ''}" data-act="ctSim" data-v="${ch}" title="${n}">${ch}</button>`).join('')}</div>
+  <div class="lbl">Prévia do widget</div><div id="ctPrev" class="wprev">${wContagemHtml({ nome: s.nome, data: s.data, sim: ST.ctSim, criado: hoje })}</div>
+  <p class="xs mut">A barra enche conforme o dia chega. No dia, aparece "É hoje!".</p>
+  <button class="btn full" data-act="ctSalvar">Salvar e usar no widget</button>
+  ${l.length ? `<div class="lbl">Minhas contagens</div><div class="card list">${l.map(x => `<div class="li"><span style="font-size:22px">${e(x.sim)}</span><div class="sp"><b>${e(x.nome)}</b><div class="xs mut">${dm(x.data)} · ${diasAte(x.data) >= 0 ? 'faltam ' + diasAte(x.data) + ' dias' : 'já foi'}</div></div><button class="ibtn" style="width:34px;height:34px;color:#FF8A95" data-act="ctTirar" data-id="${e(x.id)}" aria-label="Tirar">×</button></div>`).join('')}</div>` : ''}
+  <div style="height:16px"></div>`;
 }
 
 /* ---------- gaveta, folhas ---------- */
@@ -820,8 +1002,8 @@ function abrirMenu() {
   const nome = pf('nome') || 'Seu nome', foto = pf('foto_url');
   const it = (h, i, t, s) => `<a class="it" href="#/${h}"><span>${i}</span><div>${t}${s ? `<small>${s}</small>` : ''}</div></a>`;
   camada(`<div class="drawer"><div class="me"><div class="avatar">${foto ? `<img data-img="${e(foto)}" alt="">` : e(nome[0])}</div><div><b>${e(nome)}</b><div class="xs mut">${e(pf('missao') || 'Sua frase ou missão')}</div></div></div>
-  ${it('perfil', '👤', 'Perfil', 'Dados, dieta e peso')}${it('config', '⚙️', 'Configurações', 'Fundo, cores, frases, WhatsApp')}${it('projetos', '🗂', 'Meus projetos')}
-  ${it('financas', '💸', 'Finanças')}${it('backup', '💾', 'Backup')}${it('ajuda', '❓', 'Ajuda')}
+  ${it('perfil', '👤', 'Perfil', 'Nome, foto, missão e dados da dieta')}${it('config', '⚙️', 'Configurações', 'Fundo, cores, frases, avisos')}${it('evolucao', '🌱', 'Evolução', 'Projetos, metas e hábitos')}
+  ${it('financas', '💸', 'Finanças', 'Gastos, cartões e caixinhas')}${it('widgets', '🧩', 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', '💾', 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', '❓', 'Ajuda', 'Como usar cada coisa')}
   <div class="xs mut" style="margin-top:20px;padding:0 6px">M.S – Melhor de Si · seus dados ficam no seu Drive</div></div>`, '.drawer');
 }
 function camada(html, sel) {
@@ -873,10 +1055,12 @@ function folhaLanc(rep) {
   <div data-se="rep" data-v="fixa" style="${rep === 'fixa' ? '' : 'display:none'}"><label class="f">De quanto em quanto tempo</label><select name="frequencia"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="trimestral">Trimestral</option><option value="semestral">Semestral</option><option value="anual">Anual</option></select></div>
   <div style="height:16px"></div><button class="btn full" data-act="salvarLanc">Salvar</button></form>`);
 }
-function folhaProjeto(p) {
+function folhaProjeto(p, tipo) {
   const novo = !p;
-  p = p || { cor: VIVID[projetosVivos().length % 8], emoji: '🔥', icone: 'emoji', modelo: 'branco', status: 'ativo' };
-  folha(`<h2>${novo ? 'Novo projeto' : 'Editar projeto'}</h2><form onsubmit="return false">
+  p = p || { cor: VIVID[projetosVivos().length % 8], emoji: tipo === 'meta' ? '🎯' : '🔥', icone: 'emoji', modelo: 'branco', status: 'ativo', tipo: tipo === 'meta' ? 'meta' : 'projeto' };
+  const ehMeta = (p.tipo || 'projeto') === 'meta';
+  folha(`<h2>${novo ? (ehMeta ? 'Nova meta' : 'Novo projeto') : (ehMeta ? 'Editar meta' : 'Editar projeto')}</h2><form onsubmit="return false">
+  <label class="f">O que é</label>${picks('tipo', [['projeto', 'Projeto · vou criar'], ['meta', 'Meta · vou alcançar']], p.tipo || 'projeto')}
   <label class="f">Nome</label><input name="nome" value="${e(p.nome || '')}" required>
   <label class="f">Descrição</label><input name="descricao" value="${e(p.descricao || '')}" placeholder="Uma linha sobre ele">
   <label class="f">Ícone</label>${picks('icone', [['letra', 'Letra'], ['emoji', 'Emoji'], ['capa', 'Capa']], p.icone || 'emoji')}
@@ -885,7 +1069,7 @@ function folhaProjeto(p) {
   <label class="f">Cor</label>${corPicks(p.cor)}
   ${novo ? `<label class="f">Modelo</label>${picks('modelo', Object.entries(MODELOS).map(([k, m]) => [k, m.emoji + ' ' + m.nome]), 'branco')}<p class="xs mut" id="modDesc">${MODELOS.branco.desc}</p>` : ''}
   <label class="f">Status</label>${picks('status', Object.entries(STATUS), p.status || 'ativo')}
-  <div style="height:16px"></div><button class="btn full" data-act="salvarProjeto" data-id="${e(p.id || '')}">${novo ? 'Criar projeto' : 'Salvar'}</button></form>`);
+  <div style="height:16px"></div><button class="btn full" data-act="salvarProjeto" data-id="${e(p.id || '')}">${novo ? 'Criar' : 'Salvar'}</button></form>`);
 }
 function folhaItem(pid, tipo, it) {
   it = it || {};
@@ -923,7 +1107,7 @@ const ACT = {
   ir: d => { location.hash = d.h; },
   rapido: () => folha(`<h2>Adicionar</h2><div class="qa">
     <button data-act="novoLanc"><span>💸</span>Gasto ou entrada</button><button data-act="novoHabito"><span>✅</span>Hábito</button>
-    <button data-act="novoProjeto"><span>🗂</span>Projeto</button><button data-act="anotarFora"><span>🍽</span>Comi fora do plano</button>
+    <button data-act="novoProjeto"><span>🗂</span>Projeto</button><button data-act="novoProjeto" data-v="meta"><span>🎯</span>Meta</button><button data-act="anotarFora"><span>🍽</span>Comi fora do plano</button>
     <button data-act="ir" data-h="#/perfil"><span>⚖️</span>Peso de hoje</button><button data-act="agua" data-n="0.25"><span>💧</span>+ 1 copo d'água</button></div>`),
   pick: (d, el) => {
     const g = el.closest('[data-grupo]'); g.querySelectorAll('.on').forEach(b => b.classList.remove('on')); el.classList.add('on');
@@ -948,7 +1132,7 @@ const ACT = {
   },
   pausarHabito: d => { const h = T('Habitos').find(x => x.id === d.id); put('Habitos', Object.assign({}, h, { ativo: !(B(h.ativo) || h.ativo === '') })); render(); },
   excluirHabito: d => folha(`<h2>Excluir hábito?</h2><p class="mut">O histórico de dias feitos continua guardado na planilha.</p><button class="btn danger full" data-act="excluirHabitoOk" data-id="${e(d.id)}">Excluir</button>`),
-  excluirHabitoOk: d => { apaga('Habitos', T('Habitos').find(x => x.id === d.id)); fecharTudo(); location.hash = '#/saude'; },
+  excluirHabitoOk: d => { apaga('Habitos', T('Habitos').find(x => x.id === d.id)); fecharTudo(); location.hash = '#/evolucao/hab'; },
   outraFrase: () => {
     const f = frasesAtivas(); if (f.length < 2) return;
     const atual = fraseDoDia(); let x; do { x = f[Math.floor(Math.random() * f.length)]; } while (x.id === atual.id);
@@ -956,8 +1140,8 @@ const ACT = {
   },
   favFrase: d => { const f = T('Frases').find(x => x.id === d.id); if (f) { put('Frases', Object.assign({}, f, { favorita: !B(f.favorita) })); render(); } },
   novaFrase: () => folha(`<h2>Nova frase</h2><form onsubmit="return false"><label class="f">Frase</label><textarea name="texto" required></textarea><label class="f">Autor</label><input name="autor" value="M.S">
-    <label class="f">Tom</label>${picks('tom', [['provocador', 'Provocador'], ['acolhedor', 'Acolhedor']], 'provocador')}<div style="height:16px"></div><button class="btn full" data-act="salvarFrase">Salvar</button></form>`),
-  salvarFrase: () => { const f = formDados(); if (!f.texto.trim()) return; put('Frases', { id: uid('f'), texto: f.texto.trim(), autor: f.autor, origem: 'original', tom: f.tom, favorita: false, ativa: true }); fecharTudo(); render(); toast('Frase guardada'); },
+    <label class="f">Tema</label>${picks('tema', TEMAS, (temasEscolhidos()[0] || 'disciplina'))}<div style="height:16px"></div><button class="btn full" data-act="salvarFrase">Salvar</button></form>`),
+  salvarFrase: () => { const f = formDados(); if (!f.texto.trim()) return; put('Frases', { id: uid('f'), texto: f.texto.trim(), autor: f.autor, origem: 'original', tema: f.tema, favorita: false, ativa: true }); fecharTudo(); render(); toast('Frase guardada'); },
   tomFrase: d => { setCfg('frase_tom', d.v); render(); },
 
   novoTreino: () => folha(`<h2>Novo treino</h2><form onsubmit="return false"><label class="f">Nome</label><input name="nome" placeholder="Ex.: Corpo todo" required>
@@ -1082,12 +1266,12 @@ const ACT = {
   tirarCaixinhaOk: d => { apaga('Fin_Caixinhas', T('Fin_Caixinhas').find(x => x.id === d.id)); fecharTudo(); render(); },
 
   projFiltro: d => { ST.projFiltro = d.v; render(); },
-  novoProjeto: () => folhaProjeto(),
+  novoProjeto: d => folhaProjeto(null, d && d.v),
   editProjeto: d => folhaProjeto(T('Projetos').find(p => p.id === d.id)),
   salvarProjeto: d => {
     const f = formDados(); if (!f.nome.trim()) return toast('Dá um nome');
     const base = d.id ? T('Projetos').find(p => p.id === d.id) : { id: uid('p'), modelo: f.modelo || 'branco', na_inicial: true, criado_em: today(), excluido_em: '' };
-    const row = Object.assign({}, base, { nome: f.nome.trim(), descricao: f.descricao, icone: f.icone, emoji: f.emoji, cor: f.cor, status: f.status });
+    const row = Object.assign({}, base, { nome: f.nome.trim(), descricao: f.descricao, icone: f.icone, emoji: f.emoji, cor: f.cor, status: f.status, tipo: f.tipo || base.tipo || 'projeto' });
     if (ACT._capa) { putImg('Projetos', row, 'capa_url', ACT._capa); ACT._capa = null; } else put('Projetos', row);
     fecharTudo(); location.hash = '#/projeto/' + row.id; render();
   },
@@ -1103,7 +1287,7 @@ const ACT = {
   },
   itemFeito: d => { const i = T('Projetos_Itens').find(x => x.id === d.id); put('Projetos_Itens', Object.assign({}, i, { feito: !B(i.feito) })); render(); },
   tirarItem: d => { apaga('Projetos_Itens', T('Projetos_Itens').find(x => x.id === d.id)); fecharTudo(); render(); },
-  lixoProjeto: d => { const p = T('Projetos').find(x => x.id === d.id); put('Projetos', Object.assign({}, p, { excluido_em: today() })); location.hash = '#/projetos'; toast('Foi pra lixeira (30 dias)'); },
+  lixoProjeto: d => { const p = T('Projetos').find(x => x.id === d.id); put('Projetos', Object.assign({}, p, { excluido_em: today() })); location.hash = '#/evolucao/' + (p.tipo === 'meta' ? 'meta' : 'proj'); toast('Foi pra lixeira (30 dias)'); },
   restaurarProjeto: d => { const p = T('Projetos').find(x => x.id === d.id); put('Projetos', Object.assign({}, p, { excluido_em: '' })); render(); toast('Projeto restaurado'); },
   apagarProjeto: d => folha(`<h2>Apagar de vez?</h2><p class="mut">Não dá pra desfazer.</p><button class="btn danger full" data-act="apagarProjetoOk" data-id="${e(d.id)}">Apagar</button>`),
   apagarProjetoOk: d => { apagarProjetoDeVez(T('Projetos').find(x => x.id === d.id)); fecharTudo(); render(); },
@@ -1137,6 +1321,28 @@ const ACT = {
     setCfg('ntfy_topico', 'ms-' + Array.from(r, x => abc[x % abc.length]).join(''));
     render(); sync(); toast('Canal criado! Agora é só assinar no ntfy');
   },
+  temaFrase: d => {
+    if (!d.v) setCfg('frase_temas', '');
+    else { const ts = temasEscolhidos(); setCfg('frase_temas', (ts.includes(d.v) ? ts.filter(x => x !== d.v) : ts.concat(d.v)).join(',')); }
+    delete DB.meta.frase; salvar(); render();
+  },
+  barraTog: d => {
+    let b = barra().slice();
+    if (b.includes(d.id)) { if (b.length <= 1) return toast('Deixe pelo menos 1 atalho'); b = b.filter(x => x !== d.id); }
+    else { if (b.length >= 4) return toast('Tire um pra colocar este'); b.push(d.id); }
+    setCfg('barra', b.join(',')); render();
+  },
+  barraMover: d => { const b = barra().slice(), i = b.indexOf(d.id), j = i + +d.n; if (i < 0 || j < 0 || j >= b.length) return; [b[i], b[j]] = [b[j], b[i]]; setCfg('barra', b.join(',')); render(); },
+  ctTab: d => { ST.ctTab = d.v; ST.ctSel = null; render(); },
+  ctPick: d => { ST.ctSel = { nome: d.n, data: d.d }; render(); },
+  ctSim: d => { ST.ctSim = d.v; render(); },
+  ctSalvar: () => {
+    const s = ST.ctSel; if (!s || !s.nome || !s.data) return toast('Escolha ou crie um evento');
+    if (s.data < today()) return toast('Essa data já passou');
+    const l = contagens(), id = uid('ct'); l.push({ id, nome: s.nome, data: s.data, sim: ST.ctSim, criado: today() });
+    salvarContagens(l); setCfg('w_contagem', id); ST.ctSel = null; toast('Contagem criada ⏳'); location.hash = '#/widgets';
+  },
+  ctTirar: d => { const l = contagens().filter(x => x.id !== d.id); salvarContagens(l); if (cfg('w_contagem') === d.id) setCfg('w_contagem', l[0] ? l[0].id : ''); render(); },
   copiar: d => { navigator.clipboard.writeText(d.v).then(() => toast('Copiado'), () => folha(`<h2>Copie o link</h2><textarea readonly>${e(d.v)}</textarea>`)); },
   baixarBackup: () => {
     const blob = new Blob([JSON.stringify({ app: 'M.S', versao: 1, gerado: new Date().toISOString(), dados: DB.t }, null, 1)], { type: 'application/json' });
@@ -1151,6 +1357,11 @@ const ON = {
   campoNum: (d, el) => { const r = acha(d.t, d.k); if (r) put(d.t, Object.assign({}, r, { [d.f]: el.value.trim() === '' ? '' : num(el.value) })); },
   campoBool: (d, el) => { const r = acha(d.t, d.k); if (r) put(d.t, Object.assign({}, r, { [d.f]: el.checked })); },
   cfg: (d, el) => setCfg(d.f, el.value.trim()),
+  cfgR: (d, el) => { setCfg(d.f, el.value.trim()); render(); },
+  ctCampo: () => {
+    ST.ctSel = { nome: ($('#ctNome') || {}).value ? $('#ctNome').value.trim() : '', data: ($('#ctData') || {}).value || '' };
+    const p = $('#ctPrev'); if (p) p.innerHTML = wContagemHtml(Object.assign({ sim: ST.ctSim, criado: today() }, ST.ctSel));
+  },
   cor: (d, el) => { setCfg(d.f, el.value); aplicarTema(); },
   escurecer: (d, el) => { setCfg('escurecer_fundo', el.value); aplicarTema(); const l = el.previousElementSibling; if (l) l.querySelector('span').textContent = el.value + '%'; },
   fotoPerfil: async (d, el) => { if (!el.files[0]) return; const img = await lerImagem(el.files[0], 600); putImg('Perfil', { campo: 'foto_url', valor: '' }, 'valor', img); render(); },
@@ -1192,26 +1403,18 @@ document.addEventListener('pointerup', () => clearTimeout(segurar));
 ACT.apagarFundo = d => { const f = T('Fundos').find(x => x.id === d.id); if (f) apaga('Fundos', f); if (cfg('fundo') === d.id) setCfg('fundo', 'estrelas'); fecharTudo(); aplicarTema(); render(); };
 
 /* ---------- roteador ---------- */
-const VIEWS = { inicio: vInicio, saude: vSaude, habito: vHabito, treino: vTreino, treinar: vTreinar, financas: vFinancas, categorias: vCategorias, cartoes: vCartoes, contas: vContas, caixinhas: vCaixinhas, projetos: vProjetos, projeto: vProjeto, lixeira: vLixeira, perfil: vPerfil, aparencia: vAparencia, config: vConfig, backup: vBackup, ajuda: vAjuda };
-const MODO = new URLSearchParams(location.search).get('w');
+const VIEWS = { inicio: vInicio, saude: vSaude, habito: vHabito, treino: vTreino, treinar: vTreinar, financas: vFinancas, categorias: vCategorias, cartoes: vCartoes, contas: vContas, caixinhas: vCaixinhas, evolucao: vEvolucao, projetos: () => vEvolucao('proj'), projeto: vProjeto, organizacao: vOrganizacao, widgets: vWidgets, contagem: vContagem, lixeira: vLixeira, perfil: vPerfil, aparencia: vAparencia, config: vConfig, backup: vBackup, ajuda: vAjuda };
+const MODO = new URLSearchParams(location.search).get('w'), WID = new URLSearchParams(location.search).get('id') || '';
 function render() {
   const app = $('#app');
-  if (MODO) { app.innerHTML = widget(MODO); hidratar(); statusSync(); return; }
+  if (MODO) { app.innerHTML = widget(MODO, WID); hidratar(); statusSync(); return; }
   const [r, a, b] = location.hash.replace(/^#\/?/, '').split('/');
   const v = VIEWS[r] || vInicio;
   app.innerHTML = v(a ? decodeURIComponent(a) : a, b);
-  const nav = $('nav.bn'); const html = navBar(VIEWS[r] ? r : 'inicio');
+  const nav = document.querySelector('body > nav.bn'); const html = navBar(VIEWS[r] ? location.hash.replace(/^#\/?/, '') : 'inicio');
   if (nav) nav.outerHTML = html; else document.body.insertAdjacentHTML('beforeend', html);
   hidratar(); statusSync();
 }
-function widget(w) {
-  const hoje = today();
-  if (w === 'frase') return cardFrase(fraseDoDia(), true);
-  const habs = habitosAtivos().filter(h => doDia(h, hoje) || feito(h.id, hoje));
-  const nf = habs.filter(h => feito(h.id, hoje)).length;
-  return `<div class="row" style="margin-bottom:8px"><b class="disp sp">Hábitos de hoje</b><span class="sync"></span></div>${prog(nf, habs.length)}${habs.map(h => cardHabito(h, hoje)).join('') || '<div class="empty">Nada pra hoje.</div>'}`;
-}
-
 /* ---------- início ---------- */
 (function iniciar() {
   const hp = new URLSearchParams(location.hash.slice(1));
