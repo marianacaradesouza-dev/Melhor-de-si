@@ -283,8 +283,18 @@ function marcarHabito(id, ds, valor) {
   const v = valor === undefined ? !feito(id, ds) : valor;
   put('Habitos_Registro', { data: ds, habito_id: id, feito: v, atualizado_em: new Date().toISOString() });
 }
+// hábito de "X vezes por semana": a semana vai de segunda a domingo
+const semanaDe = ds => { const ini = addDays(ds, -((parse(ds).getDay() + 6) % 7)); return [...Array(7)].map((_, i) => addDays(ini, i)); };
+const porSemana = h => h.frequencia === 'vezes' ? Math.min(7, Math.max(1, Math.round(num(h.vezes)) || 3)) : 0;
+const feitosNaSemana = (h, ds) => semanaDe(ds).filter(d => feito(h.id, d)).length;
+const bateuSemana = (h, ds) => feitosNaSemana(h, ds) >= porSemana(h);
 function sequencia(h) {
   let d = today(), n = 0;
+  if (porSemana(h)) { // conta semanas com a meta batida; a semana atual não quebra a sequência
+    if (bateuSemana(h, d)) n++;
+    for (let i = 0; i < 120; i++) { d = addDays(d, -7); if (!bateuSemana(h, d)) break; n++; }
+    return n;
+  }
   if (!feito(h.id, d)) d = addDays(d, -1);
   for (let i = 0; i < 800; i++) {
     if (doDia(h, d)) { if (feito(h.id, d)) n++; else break; }
@@ -296,6 +306,12 @@ function melhorSeq(h) {
   const datas = T('Habitos_Registro').filter(r => r.habito_id === h.id && B(r.feito)).map(r => r.data).sort();
   if (!datas.length) return 0;
   let melhor = 0, atual = 0, d = datas[0]; const fim = today();
+  if (porSemana(h)) {
+    for (d = semanaDe(d)[0]; d <= fim; d = addDays(d, 7)) {
+      if (bateuSemana(h, d)) melhor = Math.max(melhor, ++atual); else if (!semanaDe(d).includes(fim)) atual = 0;
+    }
+    return melhor;
+  }
   for (let i = 0; i < 2000 && d <= fim; i++) {
     if (doDia(h, d)) { if (feito(h.id, d)) { atual++; melhor = Math.max(melhor, atual); } else if (d !== fim) atual = 0; }
     d = addDays(d, 1);
@@ -609,17 +625,29 @@ function cardFrase(f, widget) {
 function prog(f, t) {
   return `<div class="prog"><b>${f} de ${t}</b><span class="mut sm">feitos hoje</span><div class="bar"><i style="width:${t ? Math.round(f / t * 100) : 0}%"></i></div></div>`;
 }
+// quantidade de bolinhas = quantidade de vezes que o hábito pede
+function bolinhas(h, ds) {
+  const bola = (f, t) => `<i class="${f ? 'f' : ''} ${t ? 't' : ''}"></i>`;
+  const n = porSemana(h);
+  if (n) {
+    const f = feitosNaSemana(h, ds), atual = feito(h.id, ds) ? f - 1 : f;
+    return [...Array(n)].map((_, i) => bola(i < f, i === Math.min(atual, n - 1))).join('');
+  }
+  const dias = h.frequencia === 'semana' ? semanaDe(ds).filter(d => doDia(h, d)) : [...Array(7)].map((_, i) => addDays(ds, i - 6));
+  return dias.map(d => bola(feito(h.id, d), d === ds)).join('');
+}
 function cardHabito(h, ds) {
   const c = h.cor || corDe(h.id);
-  const dias = [...Array(7)].map((_, i) => addDays(ds, i - 6));
   const ok = feito(h.id, ds), hoje = doDia(h, ds);
   const s = sequencia(h);
   let txt = s ? `${s} ${s > 1 ? 'dias seguidos' : 'dia seguido'}${ok ? '' : ' · falta hoje'}` : (ok ? 'Feito hoje' : 'Comece hoje');
   if (!hoje && !ok) txt = 'Hoje é folga' + (s ? ` · ${s} seguidos` : '');
+  const n = porSemana(h);
+  if (n) txt = `${feitosNaSemana(h, ds)} de ${n} nesta semana` + (s ? ` · ${plural(s, 'semana seguida', 'semanas seguidas')}` : '');
   return `<div class="hab" style="--c:${e(c)}">
     <a class="row sp" href="#/habito/${e(h.id)}" style="min-width:0"><div class="ic">${e(h.emoji || '✨')}</div>
     <div style="min-width:0"><div class="nm">${e(h.nome)}</div><div class="st">${txt}</div>
-    <div class="dots">${dias.map(d => `<i class="${feito(h.id, d) ? 'f' : ''} ${doDia(h, d) ? '' : 'x'} ${d === ds ? 't' : ''}"></i>`).join('')}</div></div></a>
+    <div class="dots">${bolinhas(h, ds)}</div></div></a>
     <div class="hacts"><button class="ck mini ${ok ? 'on' : ''}" data-act="hab" data-id="${e(h.id)}" data-d="${ds}" aria-label="Marcar"><i>✓</i></button>
     <button class="impb ${imprevisto(h.id, ds) ? 'on' : ''}" data-act="impAbrir" data-id="${e(h.id)}" data-d="${ds}" aria-label="Registrar imprevisto"><i>!</i><span>imprevisto</span></button></div></div>`;
 }
@@ -707,7 +735,7 @@ function vHabito(id) {
   <div class="row" style="margin:4px 0 16px"><div class="tile" style="border-color:${e(c)};background:${tint(c)}">${e(h.emoji || '✨')}</div>
    <div class="sp"><h2>${e(h.nome)}</h2><div class="sm mut">${e(freq)}${h.lembrete ? ' · lembrete ' + e(h.lembrete) : ''}</div></div>
    <button class="btn sm ghost" data-act="editHabito" data-id="${e(id)}">Editar</button></div>
-  <div class="stats"><div><b>${sequencia(h)}</b><span>sequência atual</span></div><div><b>${melhorSeq(h)}</b><span>melhor sequência</span></div><div><b>${noMes}</b><span>feitos no mês</span></div></div>
+  <div class="stats"><div><b>${sequencia(h)}</b><span>${porSemana(h) ? 'semanas seguidas' : 'sequência atual'}</span></div><div><b>${melhorSeq(h)}</b><span>${porSemana(h) ? 'melhor em semanas' : 'melhor sequência'}</span></div><div><b>${noMes}</b><span>feitos no mês</span></div></div>
   <div class="card"><div class="mes"><button class="ibtn" data-act="habMes" data-id="${e(id)}" data-n="-1">‹</button><b>${mesNome(mes)}</b><button class="ibtn" data-act="habMes" data-id="${e(id)}" data-n="1">›</button></div>
   ${calendario(mes, ds => [feito(id, ds) ? 'f' : '', ds === hoje ? 't' : '', ds > hoje ? 'n' : '', doDia(h, ds) ? '' : 'x'].join(' '), 'habDia', id)}
   <p class="xs mut" style="margin:12px 0 0">Esqueceu de marcar? Toque no dia que você fez. Toque de novo pra desmarcar.</p></div>
@@ -1259,7 +1287,7 @@ function wSeq(id) {
   const hs = habitosAtivos(), h = hs.find(x => x.id === id) || hs[0];
   if (!h) return wVazio('Crie um hábito em Evolução › Hábitos.');
   const c = h.cor || corDe(h.id), hoje = today(), s = sequencia(h), dias = [...Array(14)].map((_, i) => addDays(hoje, i - 13));
-  return `<div class="card wd" style="--c:${e(c)}"><div class="row"><div class="sp"><div class="wl">Sequência</div><div class="row" style="gap:8px;align-items:baseline"><span class="wbig">${s}</span><span class="sm mut">${s === 1 ? 'dia seguido' : 'dias seguidos'}</span></div>
+  return `<div class="card wd" style="--c:${e(c)}"><div class="row"><div class="sp"><div class="wl">Sequência</div><div class="row" style="gap:8px;align-items:baseline"><span class="wbig">${s}</span><span class="sm mut">${porSemana(h) ? (s === 1 ? 'semana seguida' : 'semanas seguidas') : (s === 1 ? 'dia seguido' : 'dias seguidos')}</span></div>
   <div class="sm">${e(h.emoji || '')} ${e(h.nome)}</div></div><button class="ck ${feito(h.id, hoje) ? 'on' : ''}" data-act="hab" data-id="${e(h.id)}" data-d="${hoje}" aria-label="Marcar">✓</button></div>
   <div class="sqs">${dias.map(d => `<i class="${feito(h.id, d) ? 'f' : ''} ${d === hoje ? 't' : ''}"></i>`).join('')}</div></div>`;
 }
@@ -1429,7 +1457,7 @@ function mostrarSe(nome, valor) { $$(`[data-se="${nome}"]`).forEach(el => { el.s
 
 function folhaHabito(h) {
   h = h || { cor: VIVID[T('Habitos').length % 8], emoji: '✨', frequencia: 'todo_dia' };
-  const dias = String(h.dias_semana || '').split(',').map(s => s.trim());
+  const dias = String(h.dias_semana || 'seg,ter,qua,qui,sex').split(',').map(s => s.trim());
   folha(`<h2>${h.id ? 'Editar hábito' : 'Novo hábito'}</h2><form onsubmit="return false">
   <label class="f">Nome</label><input name="nome" value="${e(h.nome || '')}" placeholder="Ex.: Ler 10 páginas" required>
   <label class="f">Ícone</label>${emojiPicks(h.emoji)}
@@ -2055,7 +2083,15 @@ function anaHab(dias) {
     const datas = reg.filter(r => r.habito_id === h.id && B(r.feito)).map(r => String(r.data)).sort();
     let ini = String(h.criado_em || '').slice(0, 10) || datas[0] || today(); if (datas[0] && datas[0] < ini) ini = datas[0];
     let plan = 0, fz = 0, imp = 0;
-    dias.forEach(d => { if (d < ini) return; const ok = feito(h.id, d); if (!doDia(h, d) && !ok) return; plan++; if (ok) fz++; else if (imprevisto(h.id, d)) imp++; });
+    const n = porSemana(h);
+    if (n) { // em cada semana o planejado é no máximo n vezes
+      const sems = {};
+      dias.filter(d => d >= ini).forEach(d => (sems[semanaDe(d)[0]] = sems[semanaDe(d)[0]] || []).push(d));
+      Object.values(sems).forEach(ds => {
+        const p = Math.min(n, ds.length), f = Math.min(p, ds.filter(d => feito(h.id, d)).length);
+        plan += p; fz += f; imp += Math.min(p - f, ds.filter(d => !feito(h.id, d) && imprevisto(h.id, d)).length);
+      });
+    } else dias.forEach(d => { if (d < ini) return; const ok = feito(h.id, d); if (!doDia(h, d) && !ok) return; plan++; if (ok) fz++; else if (imprevisto(h.id, d)) imp++; });
     return { h, plan, fz, imp };
   }).sort((a, b) => b.fz - a.fz);
   const plan = linhas.reduce((t, x) => t + x.plan, 0), fz = linhas.reduce((t, x) => t + x.fz, 0);
