@@ -307,31 +307,49 @@ function faturaMes(l) {
   const m = String(l.data).slice(0, 7);
   return fech && +String(l.data).slice(8, 10) > fech ? mesAdd(m, 1) : m;
 }
+const FREQS = [['semanal', 'Semanal', 'Semanalmente'], ['quinzenal', 'Quinzenal', 'Quinzenalmente'], ['mensal', 'Mensal', 'Mensalmente'], ['bimestral', 'Bimestral', 'Bimestralmente'], ['trimestral', 'Trimestral', 'Trimestralmente'], ['semestral', 'Semestral', 'Semestralmente'], ['anual', 'Anual', 'Anualmente']];
+const dataN = (ini, f, i) => f === 'semanal' ? addDays(ini, 7 * i) : f === 'quinzenal' ? addDays(ini, 15 * i) : addMonths(ini, i * ({ bimestral: 2, trimestral: 3, semestral: 6, anual: 12 }[f] || 1));
+const fimMes = m => addDays(mesAdd(m, 1) + '-01', -1);
 function ocorrencias(r, de, ate) {
   const out = []; if (!r.inicio) return out;
-  const f = r.frequencia || 'mensal';
-  const max = r.tipo === 'parcelada' ? num(r.parcelas_total) || 999 : 9999;
-  if (f === 'semanal') {
-    let d = r.inicio, i = 0;
-    while (d <= ate && i < max) { if (d >= de) out.push(d); d = addDays(d, 7); i++; }
-    return out;
-  }
-  const passo = { mensal: 1, trimestral: 3, semestral: 6, anual: 12 }[f] || 1;
-  for (let i = 0; i < max && i < 600; i++) {
-    const d = addMonths(r.inicio, i * passo);
+  const max = num(r.parcelas_total) || (r.tipo === 'parcelada' ? 999 : 9999);
+  for (let i = 0; i < max && i < 1500; i++) {
+    const d = dataN(r.inicio, r.frequencia || 'mensal', i);
     if (d > ate) break; if (d >= de) out.push(d);
   }
   return out;
 }
+const lancDe = (r, d) => ({
+  id: 'r_' + r.id + '_' + d, data: d, descricao: r.descricao, valor: num(r.valor), tipo: r.movimento || 'saida', categoria: r.categoria,
+  forma: r.forma, cartao: r.cartao, recorrente_id: r.id, criado_em: new Date().toISOString()
+});
+// Lançamento real ou, num mês futuro, a conta fixa que ainda não foi gravada.
+function achaLanc(id) {
+  const l = T('Fin_Lancamentos').find(x => x.id === id); if (l) return l;
+  const m = /^r_(.+)_(\d{4}-\d{2}-\d{2})$/.exec(id);
+  const r = m && T('Fin_Recorrentes').find(x => x.id === m[1]);
+  return r ? lancDe(r, m[2]) : null;
+}
+function lancsDoMes(m) {
+  const L = lancs().filter(l => String(l.data).slice(0, 7) === m);
+  if (m > today().slice(0, 7)) T('Fin_Recorrentes').filter(r => B(r.ativo)).forEach(r => ocorrencias(r, m + '-01', fimMes(m)).forEach(d => {
+    const l = lancDe(r, d); if (!acha('Fin_Lancamentos', l.id)) L.push(l);
+  }));
+  return L;
+}
+const pago = id => B(cfg('pago|' + id));
+function situacao(l) {
+  const ent = l.tipo === 'entrada';
+  if (pago(l.id)) return [ent ? 'Recebido' : 'Pago', 'var(--pos)'];
+  if (ent) return ['A receber', 'var(--mut)'];
+  return String(l.data).slice(0, 10) < today() ? ['Atrasado', 'var(--neg)'] : ['Não pago', '#FFB703'];
+}
 function gerarRecorrentes() {
   const hoje = today(), limite = addDays(hoje, -400);
   T('Fin_Recorrentes').filter(r => B(r.ativo)).forEach(r => {
-    ocorrencias(r, r.inicio > limite ? r.inicio : limite, hoje).forEach(d => {
-      const id = 'r_' + r.id + '_' + d;
-      if (!acha('Fin_Lancamentos', id)) put('Fin_Lancamentos', {
-        id, data: d, descricao: r.descricao, valor: num(r.valor), tipo: r.movimento || 'saida', categoria: r.categoria,
-        forma: r.forma, cartao: r.cartao, recorrente_id: r.id, criado_em: new Date().toISOString()
-      });
+    ocorrencias(r, r.inicio > limite ? r.inicio : limite, fimMes(hoje.slice(0, 7))).forEach(d => {
+      const l = lancDe(r, d);
+      if (!acha('Fin_Lancamentos', l.id)) put('Fin_Lancamentos', l);
     });
   });
 }
@@ -633,7 +651,7 @@ function abaAlimentacao() {
 
 function vFinancas() {
   const m = ST.finMes || today().slice(0, 7);
-  const L = lancs().filter(l => String(l.data).slice(0, 7) === m).sort((a, b) => String(b.data).localeCompare(String(a.data)));
+  const L = lancsDoMes(m).sort((a, b) => String(b.data).localeCompare(String(a.data)));
   const ent = L.filter(l => l.tipo === 'entrada').reduce((s, l) => s + num(l.valor), 0);
   const saidas = L.filter(l => l.tipo !== 'entrada');
   const sai = saidas.reduce((s, l) => s + num(l.valor), 0);
@@ -664,15 +682,19 @@ function vFinancas() {
     <div class="sp"><b>${e(p.descricao)}</b><div class="xs mut">${e(p.tag)}</div></div><b class="${p.tipo === 'entrada' ? 'pos' : ''}">${brl(p.valor)}</b></div>`).join('')}</div>` : ''}
   <div class="lbl">Lançamentos <span class="mut sm">${L.length}</span></div>
   <div class="card list">${L.length ? L.map(l => `<div class="li" data-act="verLanc" data-id="${e(l.id)}"><i style="width:10px;height:10px;border-radius:50%;background:${e(corCat(l.categoria))};flex:none"></i>
-    <div class="sp" style="min-width:0"><b>${e(l.descricao || l.categoria)}</b><div class="xs mut">${dm(l.data)} · ${e(l.categoria || '')}${l.cartao ? ' · ' + e(l.cartao) : ''}${l.forma ? ' · ' + e(l.forma) : ''}</div></div>
-    <b class="${l.tipo === 'entrada' ? 'pos' : 'neg'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</b></div>`).join('') : '<div class="empty">Nada lançado neste mês.</div>'}</div>
+    <div class="sp" style="min-width:0"><b>${e(l.descricao || l.categoria)}</b><div class="xs mut">${dm(l.data)} · ${e(l.categoria || '')}${l.cartao ? ' · ' + e(l.cartao) : ''}${l.forma ? ' · ' + e(l.forma) : ''}</div><div class="xs" style="color:${situacao(l)[1]}">● ${situacao(l)[0]}</div></div>
+    <b class="${l.tipo === 'entrada' ? 'pos' : 'neg'}" style="white-space:nowrap">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</b>
+    <button class="ck pg ${pago(l.id) ? 'on' : ''}" data-act="pagar" data-id="${e(l.id)}" aria-label="${l.tipo === 'entrada' ? 'Marcar recebido' : 'Marcar pago'}">✓</button></div>`).join('') : '<div class="empty">Nada lançado neste mês.</div>'}</div>
   <div class="grid2" style="margin-top:4px"><a class="btn ghost" href="#/categorias">Categorias</a><a class="btn ghost" href="#/caixinhas">Caixinhas</a><a class="btn ghost" href="#/contas">Contas fixas</a><a class="btn ghost" href="#/cartoes">Cartões</a></div>
   <button class="fab" data-act="novoLanc" aria-label="Novo lançamento">+</button><div style="height:20px"></div>`;
 }
 function proximasContas() {
   const de = addDays(today(), 1), ate = addDays(today(), 30), out = [];
-  T('Fin_Recorrentes').filter(r => B(r.ativo)).forEach(r => ocorrencias(r, de, ate).forEach(d => out.push({ data: d, descricao: r.descricao, valor: num(r.valor), categoria: r.categoria, tipo: r.movimento || 'saida', tag: 'fixa · ' + (r.frequencia || 'mensal') })));
-  lancs().filter(l => l.data >= de && l.data <= ate && l.parcela).forEach(l => out.push({ data: l.data, descricao: l.descricao, valor: num(l.valor), categoria: l.categoria, tipo: l.tipo, tag: `parcela ${l.parcela}/${l.parcelas_total}` }));
+  T('Fin_Recorrentes').filter(r => B(r.ativo)).forEach(r => ocorrencias(r, de, ate).forEach(d => {
+    const id = 'r_' + r.id + '_' + d, l = acha('Fin_Lancamentos', id);
+    if (!pago(id) && !(l && B(l.cancelado))) out.push({ data: d, descricao: r.descricao, valor: num(r.valor), categoria: r.categoria, tipo: r.movimento || 'saida', tag: 'fixa · ' + (r.frequencia || 'mensal') });
+  }));
+  lancs().filter(l => l.data >= de && l.data <= ate && l.parcela && !pago(l.id)).forEach(l => out.push({ data: l.data, descricao: l.descricao, valor: num(l.valor), categoria: l.categoria, tipo: l.tipo, tag: `parcela ${l.parcela}/${l.parcelas_total}` }));
   return out.sort((a, b) => a.data.localeCompare(b.data)).slice(0, 8);
 }
 function vCategorias() {
@@ -697,9 +719,9 @@ function vCartoes() {
 }
 function vContas() {
   const rs = T('Fin_Recorrentes');
-  return topo('Contas fixas', { voltar: true }) + `<p class="sm mut">Elas se lançam sozinhas na data certa. Na véspera e no dia, o WhatsApp te lembra.</p>
+  return topo('Contas fixas', { voltar: true }) + `<p class="sm mut">Elas entram sozinhas no mês certo; é só marcar quando pagar. Na véspera e no dia, o WhatsApp te lembra.</p>
   <div class="card list">${rs.length ? rs.map(r => `<div class="li"><i style="width:10px;height:10px;border-radius:50%;background:${e(corCat(r.categoria))};flex:none"></i>
-   <div class="sp"><b>${e(r.descricao)}</b><div class="xs mut">${brl(r.valor)} · ${e(r.frequencia || 'mensal')} · desde ${dm(r.inicio)}${r.cartao ? ' · ' + e(r.cartao) : ''}</div></div>
+   <div class="sp"><b>${e(r.descricao)}</b><div class="xs mut">${brl(r.valor)} · ${e(r.frequencia || 'mensal')} · desde ${dm(r.inicio)}${num(r.parcelas_total) ? ' · ' + num(r.parcelas_total) + ' vezes' : ''}${r.cartao ? ' · ' + e(r.cartao) : ''}</div></div>
    <label class="row xs"><input type="checkbox" ${B(r.ativo) ? 'checked' : ''} data-on="campoBool" data-t="Fin_Recorrentes" data-k="${e(r.id)}" data-f="ativo"> ativa</label>
    <button class="ibtn" style="width:34px;height:34px;color:#FF8A95" data-act="tirarConta" data-id="${e(r.id)}">×</button></div>`).join('') : '<div class="empty">Nenhuma conta fixa.</div>'}</div>
   <button class="btn ghost full" data-act="novoLanc" data-rep="fixa">+ Nova conta fixa</button>`;
@@ -1085,10 +1107,40 @@ function folhaLanc(rep) {
   <label class="f">Como pagou</label>${picks('forma', [['pix', 'Pix'], ['debito', 'Débito'], ['credito', 'Crédito'], ['dinheiro', 'Dinheiro'], ['boleto', 'Boleto']], 'pix')}
   <div data-se="forma" data-v="pix,debito,credito,boleto"><label class="f">Cartão</label>${picks('cartao', T('Fin_Cartoes').filter(c => B(c.ativo) || c.ativo === '').map(c => [c.nome, c.nome, c.cor]), '')}</div>
   <label class="f">Repetir</label>${picks('rep', [['uma', 'Só uma vez'], ['parcelado', 'Parcelado'], ['fixa', 'Fixa (repete)']], rep || 'uma')}
-  <div data-se="rep" data-v="parcelado" style="display:none"><label class="f">Em quantas vezes</label><input name="parcelas" inputmode="numeric" value="2"><p class="xs mut">O valor acima é o total da compra.</p></div>
-  <div data-se="rep" data-v="fixa" style="${rep === 'fixa' ? '' : 'display:none'}"><label class="f">De quanto em quanto tempo</label><select name="frequencia"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="trimestral">Trimestral</option><option value="semestral">Semestral</option><option value="anual">Anual</option></select></div>
+  <div data-se="rep" data-v="parcelado,fixa" style="${rep === 'fixa' ? '' : 'display:none'}">
+   <p class="xs mut">Defina a frequência e quantas vezes se repete</p><div class="rec-res"></div>
+   <div class="rodas"><div><b>Recorrência</b>${roda('frequencia', FREQS, 'mensal')}</div>
+    <div data-se="rep" data-v="parcelado" style="display:none"><b>Parcelas</b>${roda('parcelas', NUMS, 2)}</div>
+    <div data-se="rep" data-v="fixa" style="${rep === 'fixa' ? '' : 'display:none'}"><b>Recorrências</b>${roda('vezes', [['', 'Sempre'], ...NUMS], '')}</div></div>
+   <p class="xs mut" data-se="rep" data-v="parcelado" style="display:none">O valor lá em cima é o total da compra.</p></div>
   <div style="height:16px"></div><button class="btn full" data-act="salvarLanc">Salvar</button></form>`);
+  posRodas();
 }
+const NUMS = Array.from({ length: 71 }, (_, i) => [i + 2, i + 2]);
+const roda = (nome, opts, atual) => `<div class="rwrap"><input type="hidden" name="${nome}" value="${atual}"><div class="roda">${opts.map(([v, t]) => `<button type="button" data-act="rodaVai" data-v="${v}" class="${String(v) === String(atual) ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+function marcaRoda(el, i) {
+  [...el.children].forEach((b, k) => b.classList.toggle('on', k === i));
+  el.previousElementSibling.value = el.children[i].dataset.v;
+  resumoRec(el.closest('form'));
+}
+function posRodas() {
+  $$('.sheet .roda').forEach(el => { if (el.offsetParent) el.scrollTop = Math.max(0, [...el.children].findIndex(b => b.classList.contains('on'))) * 40; });
+  const form = $('.sheet .rec-res'); if (form) resumoRec(form.closest('form'));
+}
+function resumoRec(form) {
+  const res = form && form.querySelector('.rec-res'); if (!res) return;
+  const v = n => (form.querySelector(`[name="${n}"]`) || {}).value;
+  const freq = v('frequencia'), nome = (FREQS.find(x => x[0] === freq) || FREQS[2])[2], total = num(v('valor'));
+  const vezes = n => `${n} ${freq === 'mensal' ? 'meses' : 'vezes'}`;
+  res.textContent = '↻ ' + nome + ' · ' + (v('rep') === 'parcelado'
+    ? `${v('parcelas')}x${total ? ' de ' + brl(Math.floor(total * 100 / num(v('parcelas'))) / 100) : ''}`
+    : v('vezes') ? vezes(v('vezes')) : 'sem fim');
+}
+document.addEventListener('scroll', ev => {
+  const el = ev.target; if (!el.classList || !el.classList.contains('roda')) return;
+  marcaRoda(el, Math.max(0, Math.min(el.children.length - 1, Math.round(el.scrollTop / 40))));
+}, true);
+document.addEventListener('input', ev => { if (ev.target.name === 'valor' && ev.target.form) resumoRec(ev.target.form); });
 function folhaProjeto(p, tipo) {
   const novo = !p;
   p = p || { cor: VIVID[projetosVivos().length % 8], emoji: tipo === 'meta' ? '🎯' : '🔥', icone: 'emoji', modelo: 'branco', status: 'ativo', tipo: tipo === 'meta' ? 'meta' : 'projeto' };
@@ -1164,10 +1216,18 @@ const ACT = {
     const g = el.closest('[data-grupo]'); g.querySelectorAll('.on').forEach(b => b.classList.remove('on')); el.classList.add('on');
     const inp = el.closest('form').querySelector(`[name="${d.n}"]`); if (inp) inp.value = d.v;
     mostrarSe(d.n, d.v);
+    if (d.n === 'rep') posRodas();
     if (d.n === 'modelo' && $('#modDesc')) $('#modDesc').textContent = MODELOS[d.v].desc;
     if (d.n === 'icone' && d.v === 'capa') el.closest('form').querySelector('[data-on=capa]').click();
   },
   tog: (d, el) => el.classList.toggle('on'),
+  rodaVai: (d, el) => { const r = el.parentElement, i = [...r.children].indexOf(el); marcaRoda(r, i); r.scrollTo({ top: i * 40, behavior: 'smooth' }); },
+  pagar: d => {
+    const l = achaLanc(d.id); if (!l) return;
+    if (!acha('Fin_Lancamentos', l.id)) put('Fin_Lancamentos', l);
+    if (pago(l.id)) apaga('Config', { chave: 'pago|' + l.id }); else setCfg('pago|' + l.id, '1');
+    fecharTudo(); render();
+  },
   hab: d => { marcarHabito(d.id, d.d); render(); },
   habDia: d => { marcarHabito(d.id, d.d); render(); },
   habMes: d => { ST.habMes[d.id] = mesAdd(ST.habMes[d.id] || today().slice(0, 7), +d.n); render(); },
@@ -1267,28 +1327,30 @@ const ACT = {
     if (f.forma === 'credito' && !cartao) return toast('Escolhe o cartão');
     const desc = f.descricao.trim() || categoria;
     const base = { tipo: f.tipo, categoria, forma: f.forma, cartao, criado_em: new Date().toISOString() };
+    const freq = f.frequencia || 'mensal';
     if (f.rep === 'parcelado') {
       const n = Math.max(2, Math.round(num(f.parcelas))); const g = uid('g');
       const p = Math.floor(valor * 100 / n) / 100;
-      for (let i = 0; i < n; i++) put('Fin_Lancamentos', Object.assign({}, base, { id: g + '_' + (i + 1), data: addMonths(f.data, i), descricao: `${desc} (${i + 1}/${n})`, valor: i === n - 1 ? Math.round((valor - p * (n - 1)) * 100) / 100 : p, parcela: i + 1, parcelas_total: n, grupo_id: g }));
+      for (let i = 0; i < n; i++) put('Fin_Lancamentos', Object.assign({}, base, { id: g + '_' + (i + 1), data: dataN(f.data, freq, i), descricao: `${desc} (${i + 1}/${n})`, valor: i === n - 1 ? Math.round((valor - p * (n - 1)) * 100) / 100 : p, parcela: i + 1, parcelas_total: n, grupo_id: g }));
       toast(`${n} parcelas lançadas`);
     } else if (f.rep === 'fixa') {
-      put('Fin_Recorrentes', { id: uid('r'), descricao: desc, valor, categoria, forma: f.forma, cartao, tipo: 'fixa', movimento: f.tipo, frequencia: f.frequencia, dia: +f.data.slice(8), inicio: f.data, ativo: true, lembrete: true });
+      put('Fin_Recorrentes', { id: uid('r'), descricao: desc, valor, categoria, forma: f.forma, cartao, tipo: 'fixa', movimento: f.tipo, frequencia: freq, parcelas_total: f.vezes ? num(f.vezes) : '', dia: +f.data.slice(8), inicio: f.data, ativo: true, lembrete: true });
       gerarRecorrentes(); toast('Conta fixa criada');
     } else { put('Fin_Lancamentos', Object.assign({}, base, { id: uid('l'), data: f.data, descricao: desc, valor })); toast('Lançado'); }
     fecharTudo(); render();
   },
   verLanc: d => {
-    const l = T('Fin_Lancamentos').find(x => x.id === d.id);
+    const l = achaLanc(d.id);
     folha(`<h2>${e(l.descricao)}</h2><p class="mut">${brl(l.valor)} · ${dm(l.data)}/${String(l.data).slice(2, 4)} · ${e(l.categoria)}${l.cartao ? ' · ' + e(l.cartao) : ''}</p>
     <label class="f">Categoria</label>${picks('categoria', T('Fin_Categorias').filter(c => (c.tipo || 'saida') === (l.tipo === 'entrada' ? 'entrada' : 'saida')).map(c => [c.nome, c.nome, c.cor]), l.categoria, `data-l="${e(l.id)}"`)}
     <form onsubmit="return false"></form><div style="height:16px"></div>
+    <button class="btn full" data-act="pagar" data-id="${e(l.id)}">${pago(l.id) ? 'Desmarcar ' + (l.tipo === 'entrada' ? 'recebido' : 'pago') : 'Marcar como ' + (l.tipo === 'entrada' ? 'recebido' : 'pago')}</button><div style="height:8px"></div>
     <button class="btn danger full" data-act="tirarLanc" data-id="${e(l.id)}">${l.recorrente_id ? 'Cancelar este mês' : 'Excluir lançamento'}</button>
     ${l.grupo_id ? `<div style="height:8px"></div><button class="btn danger full" data-act="tirarGrupo" data-id="${e(l.grupo_id)}">Excluir todas as parcelas</button>` : ''}`);
     $$('.sheet [data-act=pick]').forEach(b => b.dataset.act = 'trocaCat');
   },
-  trocaCat: (d, el) => { const l = T('Fin_Lancamentos').find(x => x.id === el.dataset.l); put('Fin_Lancamentos', Object.assign({}, l, { categoria: d.v })); fecharTudo(); render(); toast('Categoria trocada'); },
-  tirarLanc: d => { const l = T('Fin_Lancamentos').find(x => x.id === d.id); if (l.recorrente_id) put('Fin_Lancamentos', Object.assign({}, l, { cancelado: true })); else apaga('Fin_Lancamentos', l); fecharTudo(); render(); },
+  trocaCat: (d, el) => { const l = achaLanc(el.dataset.l); put('Fin_Lancamentos', Object.assign({}, l, { categoria: d.v })); fecharTudo(); render(); toast('Categoria trocada'); },
+  tirarLanc: d => { const l = achaLanc(d.id); if (l.recorrente_id) put('Fin_Lancamentos', Object.assign({}, l, { cancelado: true })); else apaga('Fin_Lancamentos', l); fecharTudo(); render(); },
   tirarGrupo: d => { T('Fin_Lancamentos').filter(l => l.grupo_id === d.id).forEach(l => apaga('Fin_Lancamentos', l)); fecharTudo(); render(); },
   novaCat: () => folha(`<h2>Nova categoria</h2><form onsubmit="return false"><label class="f">Nome</label><input name="nome" required>
     <label class="f">Tipo</label>${picks('tipo', [['saida', 'Gasto'], ['entrada', 'Entrada']], 'saida')}<label class="f">Cor</label>${corPicks(VIVID[T('Fin_Categorias').length % 8])}
