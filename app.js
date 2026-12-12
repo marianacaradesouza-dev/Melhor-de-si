@@ -1364,6 +1364,7 @@ function folhaProjeto(p, tipo) {
   <div data-se="icone" data-v="emoji" style="${(p.icone || 'emoji') === 'emoji' ? '' : 'display:none'};margin-top:10px">${emojiPicks(p.emoji)}</div>
   <div style="margin-top:10px"><label class="btn ghost full">🖼 ${p.capa_url ? 'Trocar capa' : 'Escolher capa da galeria'}<input type="file" accept="image/*" hidden data-on="capa"></label><div id="capaPrev" class="xs mut" style="margin-top:6px">${p.capa_url ? 'Já tem capa.' : 'A capa aparece no topo do projeto (opcional).'}</div></div>
   <label class="f">Cor</label>${corPicks(p.cor)}
+  <label class="f">Fundo do widget</label>${fundoPicks(p.id ? String(cfg('fundo|' + p.id) || '') : '', p.cor)}
   ${novo ? `<label class="f">Modelo</label>${picks('modelo', Object.entries(MODELOS).map(([k, m]) => [k, m.emoji + ' ' + m.nome]), 'branco')}<p class="xs mut" id="modDesc">${MODELOS.branco.desc}</p>` : ''}
   <label class="f">Status</label>${picks('status', Object.entries(STATUS), p.status || 'ativo')}
   <div style="height:16px"></div><button class="btn full" data-act="salvarProjeto" data-id="${e(p.id || '')}">${novo ? 'Criar' : 'Salvar'}</button></form>`);
@@ -1673,6 +1674,7 @@ const ACT = {
     const f = formDados(); if (!f.nome.trim()) return toast('Dá um nome');
     const base = d.id ? T('Projetos').find(p => p.id === d.id) : { id: uid('p'), modelo: f.modelo || 'branco', na_inicial: true, criado_em: today(), excluido_em: '' };
     const row = Object.assign({}, base, { nome: f.nome.trim(), descricao: f.descricao, icone: f.icone, emoji: f.emoji, cor: f.cor, status: f.status, tipo: f.tipo || base.tipo || 'projeto' });
+    if ((f.fundo || '') !== String(cfg('fundo|' + row.id) || '')) setCfg('fundo|' + row.id, f.fundo || '');
     if (ACT._capa) { putImg('Projetos', row, 'capa_url', ACT._capa); ACT._capa = null; } else put('Projetos', row);
     fecharTudo(); location.hash = '#/projeto/' + row.id; render();
   },
