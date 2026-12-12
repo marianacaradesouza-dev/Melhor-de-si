@@ -1207,7 +1207,7 @@ function wGastos() {
   const tot = S.reduce((s, l) => s + num(l.valor), 0), pc = {};
   S.forEach(l => { const c = l.categoria || 'Outros'; pc[c] = (pc[c] || 0) + num(l.valor); });
   const cats = Object.entries(pc).sort((a, b) => b[1] - a[1]);
-  return `<a class="wd wrosca" href="./#/financas" target="_blank">${roscaSvg(m, cats, tot, false)}</a>`;
+  return `<a class="card wd wrosca" href="./#/financas" target="_blank">${roscaSvg(m, cats, tot, false)}</a>`;
 }
 function wSonho(id) {
   const cx = T('Fin_Caixinhas'), c = cx.find(x => x.id === id) || cx[0];
