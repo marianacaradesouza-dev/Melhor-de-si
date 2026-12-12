@@ -370,8 +370,8 @@ function migrarCategorias() {
 }
 
 function gravarEdicao(id) {
-  const l = achaLanc(id), f = formDados(), valor = num(f.valor);
-  if (!valor) { toast('Coloca o valor'); return false; }
+  const l = achaLanc(id), f = formDados(), valor = calcular(f.valor);
+  if (valor <= 0) { toast('Coloca o valor'); return false; }
   if (!f.data) { toast('Coloca a data'); return false; }
   const novos = { valor, descricao: f.descricao.trim() || f.sub || f.categoria, categoria: f.categoria, cartao: f.cartao };
   const mudou = f.data !== String(l.data).slice(0, 10) || valor !== num(l.valor) || ['descricao', 'categoria', 'cartao'].some(k => novos[k] !== (l[k] || ''));
@@ -389,6 +389,31 @@ function gravarEdicao(id) {
     irmaos.filter(x => String(x.data) > String(l.data) && !pago(x.id) && !B(x.cancelado)).forEach(x => { put('Fin_Lancamentos', Object.assign({}, x, novos)); setSub(x.id, f.sub, subFixa); });
   }
   return true;
+}
+
+/* calculadora do campo de valor */
+function calcular(txt) {
+  const t = String(txt ?? '').match(/\d[\d.,]*|,\d+|[+\-−×÷*\/]/g) || [];
+  const termos = []; let op = '+';
+  t.forEach(x => {
+    if (!/\d/.test(x)) { op = x; return; }
+    const v = num(x);
+    if (op === '×' || op === '*') termos[termos.length - 1] *= v;
+    else if (op === '÷' || op === '/') termos[termos.length - 1] = v ? termos[termos.length - 1] / v : 0;
+    else termos.push(op === '-' || op === '−' ? -v : v);
+    op = '+';
+  });
+  return Math.round(termos.reduce((a, b) => a + b, 0) * 100) / 100;
+}
+const emReais = v => v.toFixed(2).replace('.', ',');
+const campoValor = valor => `<div class="vcalc"><input name="valor" inputmode="decimal" placeholder="0,00" value="${e(valor)}" required><button type="button" class="ibtn" data-act="calcAbrir" aria-label="Calculadora">${svgP('M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01')}</button></div>`;
+const TECLAS = ['C', '⌫', '÷', '×', '7', '8', '9', '−', '4', '5', '6', '+', '1', '2', '3', '=', '0', ',', 'OK'];
+function fecharCalc(form) {
+  const t = form.querySelector('.teclado'); if (t) t.remove();
+  const inp = form.querySelector('[name=valor]');
+  inp.readOnly = false;
+  if (/[+−×÷*\/]/.test(inp.value)) inp.value = emReais(calcular(inp.value));
+  resumoRec(form);
 }
 
 /* escolha de categoria › subcategoria dentro da folha aberta */
@@ -1287,7 +1312,7 @@ function folhaLanc(rep) {
   const hoje = today();
   folha(`<h2>${rep === 'fixa' ? 'Nova conta fixa' : 'Novo lançamento'}</h2><form onsubmit="return false">
   <input type="hidden" name="tipo" value="saida"><div class="seg" data-grupo="tipo" style="margin-top:8px"><button type="button" class="on" data-act="pick" data-n="tipo" data-v="saida">Gasto</button><button type="button" data-act="pick" data-n="tipo" data-v="entrada">Entrada</button></div>
-  <div class="grid2"><div><label class="f">Valor (R$)</label><input name="valor" inputmode="decimal" placeholder="0,00" required></div><div><label class="f">Data</label><input name="data" type="date" value="${hoje}"></div></div>
+  <div class="grid2"><div><label class="f">Valor (R$)</label>${campoValor('')}</div><div><label class="f">Data</label><input name="data" type="date" value="${hoje}"></div></div>
   <label class="f">Descrição</label><input name="descricao" placeholder="Ex.: Mercado">
   <label class="f">Categoria</label><input type="hidden" name="categoria"><input type="hidden" name="sub"><button type="button" class="catsel" data-act="catAbrir">${catRotulo('')}</button>
   <label class="f">Banco</label>${picks('cartao', bancos(), '')}
@@ -1315,7 +1340,7 @@ function posRodas() {
 function resumoRec(form) {
   const res = form && form.querySelector('.rec-res'); if (!res) return;
   const v = n => (form.querySelector(`[name="${n}"]`) || {}).value;
-  const freq = v('frequencia'), nome = (FREQS.find(x => x[0] === freq) || FREQS[2])[2], total = num(v('valor'));
+  const freq = v('frequencia'), nome = (FREQS.find(x => x[0] === freq) || FREQS[2])[2], total = calcular(v('valor'));
   const vezes = n => `${n} ${freq === 'mensal' ? 'meses' : 'vezes'}`;
   res.textContent = '↻ ' + nome + ' · ' + (v('rep') === 'parcelado'
     ? `${v('parcelas')}x${total ? ' de ' + brl(Math.floor(total * 100 / num(v('parcelas'))) / 100) : ''}`
@@ -1505,6 +1530,23 @@ const ACT = {
 
   finMes: d => { ST.finMes = mesAdd(ST.finMes || today().slice(0, 7), +d.n); render(); },
   novoLanc: d => folhaLanc(d && d.rep),
+  calcAbrir: (d, el) => {
+    const form = el.closest('form'); if (form.querySelector('.teclado')) return fecharCalc(form);
+    const inp = form.querySelector('[name=valor]'); inp.readOnly = true; inp.blur();
+    el.closest('.grid2').insertAdjacentHTML('afterend', `<div class="teclado">${TECLAS.map(k => `<button type="button" data-act="calcTecla" data-k="${k}" class="${/[÷×−+=C⌫]/.test(k) ? 'op' : k === 'OK' ? 'ok' : k === '0' ? 'zero' : ''}">${k}</button>`).join('')}</div>`);
+  },
+  calcTecla: (d, el) => {
+    const form = el.closest('form'), inp = form.querySelector('[name=valor]'), k = d.k;
+    let v = inp.value;
+    if (k === 'OK') return fecharCalc(form);
+    if (k === 'C') v = '';
+    else if (k === '⌫') v = v.slice(0, -1);
+    else if (k === '=') v = v ? emReais(calcular(v)) : '';
+    else if (/[÷×−+]/.test(k)) v = v ? v.replace(/[÷×−+]$/, '') + k : '';
+    else if (k === ',') v = /,\d*$/.test(v) ? v : v + (/\d$/.test(v) ? ',' : '0,');
+    else v += k;
+    inp.value = v; inp.scrollLeft = inp.scrollWidth; resumoRec(form);
+  },
   cartAbrir: d => { const a = ST.cartAberto || (ST.cartAberto = {}); a[d.v] = !a[d.v]; render(); },
   pagarCartao: d => quitarCartao(d.v, true),
   novoNoCartao: d => {
@@ -1513,8 +1555,8 @@ const ACT = {
     const m = ST.finMes || today().slice(0, 7); if (m !== today().slice(0, 7)) $('.sheet [name=data]').value = m + '-01';
   },
   salvarLanc: () => {
-    const f = formDados(); const valor = num(f.valor);
-    if (!valor) return toast('Coloca o valor');
+    const f = formDados(); const valor = calcular(f.valor);
+    if (valor <= 0) return toast('Coloca o valor');
     const categoria = f.categoria || (f.tipo === 'entrada' ? 'Renda' : 'Outros'), sub = f.sub || '';
     const cartao = f.cartao;
     if (!cartao) return toast('Escolhe o banco');
@@ -1539,7 +1581,7 @@ const ACT = {
     const fixa = l.recorrente_id && T('Fin_Recorrentes').find(x => x.id === l.recorrente_id);
     const verbo = l.tipo === 'entrada' ? 'recebido' : 'pago';
     folha(`<h2>Editar lançamento</h2><form onsubmit="return false">
-    <div class="grid2"><div><label class="f">Valor (R$)</label><input name="valor" inputmode="decimal" value="${e(num(l.valor).toFixed(2).replace('.', ','))}"></div><div><label class="f">Data</label><input name="data" type="date" value="${e(String(l.data).slice(0, 10))}"></div></div>
+    <div class="grid2"><div><label class="f">Valor (R$)</label>${campoValor(emReais(num(l.valor)))}</div><div><label class="f">Data</label><input name="data" type="date" value="${e(String(l.data).slice(0, 10))}"></div></div>
     <label class="f">Descrição</label><input name="descricao" value="${e(l.descricao || '')}">
     <label class="f">Categoria</label><input type="hidden" name="categoria" value="${e(l.categoria || '')}"><input type="hidden" name="sub" value="${e(subDe(l))}"><button type="button" class="catsel" data-act="catAbrir" data-l="${e(l.id)}">${catRotulo(l.categoria, subDe(l))}</button>
     <label class="f">Banco</label>${picks('cartao', bancos(), l.cartao || '')}

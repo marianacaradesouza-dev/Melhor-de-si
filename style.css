@@ -294,3 +294,14 @@ body.widget .wd{margin-bottom:0}
 .arrasta.vai{background:color-mix(in srgb,var(--pos) 18%,transparent)}
 .dentro{margin-top:8px;border-top:1px solid var(--line)}
 .dentro+.btn{margin-top:8px}
+
+/* calculadora */
+.vcalc{display:flex;gap:6px}
+.vcalc input{flex:1;min-width:0}
+.vcalc .ibtn{flex:none;align-self:center}
+.vcalc .ibtn svg{width:19px;height:19px}
+.teclado{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.teclado button{height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:19px;touch-action:manipulation}
+.teclado .op{color:var(--acc)}
+.teclado .zero{grid-column:span 2}
+.teclado .ok{background:var(--pri);border-color:var(--pri);font-weight:600;font-size:15px}
