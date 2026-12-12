@@ -22,7 +22,7 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 const EMOJIS = ['💀', '🎙️', '👑', '📚', '🏋️', '💧', '🐶', '🦉', '📖', '✍️', '🎬', '🏍️', '🚒', '💰', '✈️', '🎓', '🧘', '🍎', '🎨', '🎧', '💻', '🌙', '🔥', '⭐', '❤️', '🧠', '📷', '🌱', '🏠', '🎯', '⚡', '🌸'];
 const STATUS = { ideia: 'Ideia', ativo: 'Ativo', pausado: 'Pausado', concluido: 'Concluído' };
 const TIPOS = { projeto: ['Projeto', 'Projetos', 'O que você está criando.'], meta: ['Meta', 'Metas', 'O que você quer alcançar.'] };
-const TEMAS = [['disciplina', 'Disciplina'], ['coragem', 'Coragem'], ['recomeco', 'Recomeço'], ['reconhecimento', 'Reconhecimento'], ['autoestima', 'Autoestima'], ['amor', 'Amor'], ['sabedoria', 'Sabedoria'], ['biblia', 'Bíblia'], ['gratidao', 'Gratidão'], ['anime', 'Anime']];
+const TEMAS = [['disciplina', 'Disciplina'], ['coragem', 'Coragem'], ['recomeco', 'Recomeço'], ['reconhecimento', 'Reconhecimento'], ['autoestima', 'Autoestima'], ['amor', 'Amor'], ['sabedoria', 'Sabedoria'], ['biblia', 'Bíblia'], ['gratidao', 'Gratidão']];
 const nomeTema = id => (TEMAS.find(t => t[0] === id) || [0, id])[1];
 const SIMBOLOS = [['🎂', 'Aniversário'], ['🎉', 'Festa'], ['📓', 'Prova'], ['🌱', 'Parque'], ['⭐', 'Observatório'], ['✈️', 'Viagem'], ['🏆', 'Conquista'], ['🎓', 'Formatura']];
 const MODELOS = {
@@ -129,7 +129,7 @@ const setPf = (k, v) => put('Perfil', { campo: k, valor: v });
 
 /* ---------- sincronização ---------- */
 const conn = () => { try { return JSON.parse(localStorage.getItem(LSC)) || {}; } catch (err) { return {}; } };
-let sincronizando = false, timerSync = null, renderPendente = false;
+let sincronizando = false, sincronizou = false, timerSync = null, renderPendente = false;
 function agendarSync() { clearTimeout(timerSync); timerSync = setTimeout(sync, 1500); statusSync(); }
 async function sync() {
   const c = conn();
@@ -150,7 +150,7 @@ async function sync() {
     DB.t = j.dados || DB.t;
     DB.agenda = j.agenda || DB.agenda || [];
     DB.outbox.forEach(aplicaLocal);
-    DB.meta.ultima = Date.now(); DB.meta.erro = '';
+    DB.meta.ultima = Date.now(); DB.meta.erro = ''; sincronizou = true;
     salvar();
     manutencao();
     sincronizando = false;
@@ -205,6 +205,13 @@ async function copiaImg(de, para) {
   if (r) { await c.put(imgKey(para), r.clone()); if (imgMem[de]) imgMem[para] = imgMem[de]; }
 }
 function hidratar() {
+  $$('[data-autor]').forEach(async el => {
+    const u = await fotoAutor(el.dataset.autor); if (!u) return;
+    el.style.backgroundImage = `url("${u}")`; el.parentElement.classList.add('com-foto');
+  });
+  $$('[data-foto-fundo]').forEach(async el => {
+    const u = await imgUrl(el.dataset.fotoFundo); if (u) el.style.backgroundImage = `linear-gradient(180deg,rgba(10,9,10,.05) 20%,rgba(10,9,10,.88) 88%),url("${u}")`;
+  });
   $$('[data-img]').forEach(async el => {
     const u = await imgUrl(el.dataset.img); if (!u) return;
     if (el.tagName === 'IMG') el.src = u; else el.style.backgroundImage = `url("${u}")`;
@@ -251,6 +258,22 @@ function aplicarTema() {
 
 /* ---------- regras ---------- */
 const habitosAtivos = () => T('Habitos').filter(h => B(h.ativo) || h.ativo === '').sort((a, b) => num(a.ordem) - num(b.ordem));
+const lerJson = (v, padrao) => { try { return JSON.parse(v) || padrao; } catch (err) { return padrao; } };
+const macro = id => lerJson(id ? cfg('macro|' + id) : '', {});
+const mexeu = pid => { if (pid) { const k = 'mex|' + today() + '|' + pid; if (!cfg(k)) setCfg(k, '1'); } };
+const imprevisto = (hid, ds) => lerJson(cfg('imp|' + ds + '|' + hid), null);
+const CATS = { Profissional: ['Hora extra', 'Demanda urgente', 'Reunião fora de hora', 'Saúde', 'Outro'], Pessoal: ['Saúde', 'Família', 'Pandora', 'Faculdade', 'Transporte', 'Cansaço', 'Outro'] };
+const catsDe = tipo => CATS[tipo].concat(lerJson(cfg('imp_cats'), {})[tipo] || []);
+function folhaImprevisto(hid, ds, tipo, cat, criando) {
+  const h = T('Habitos').find(x => x.id === hid) || {};
+  const chip = (act, v, on) => `<button type="button" class="chip big-chip ${on ? 'on' : ''}" data-act="${act}" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}" data-v="${e(v)}">${e(v)}</button>`;
+  folha(`<h2>Imprevisto</h2><p class="mut sm" style="margin:0">${e(h.nome || '')} · ${dm(ds)}</p>
+  <div class="grid2" style="margin:14px 0">${Object.keys(CATS).map(t => chip('impTipo', t, t === tipo)).join('')}</div>
+  <div class="chips">${catsDe(tipo).map(c => chip('impCat', c, c === cat)).join('')}<button type="button" class="chip big-chip" data-act="impNova" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}" aria-label="Criar categoria">+</button></div>
+  ${criando ? `<form onsubmit="return false" class="row" style="margin-top:12px"><input name="cat" placeholder="Nova categoria" maxlength="30"><button class="btn sm" data-act="impCriar" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}">Criar</button></form>` : ''}
+  <div style="height:16px"></div><button class="btn full" data-act="impSalvar" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}" data-v="${e(cat)}">Registrar imprevisto</button>
+  ${imprevisto(hid, ds) ? `<div style="height:8px"></div><button class="btn danger full" data-act="impTirar" data-id="${e(hid)}" data-d="${ds}">Tirar imprevisto</button>` : ''}`);
+}
 function doDia(h, ds) {
   if ((h.frequencia || 'todo_dia') === 'semana') return String(h.dias_semana || '').split(',').map(s => s.trim()).includes(DOW[parse(ds).getDay()]);
   return true;
@@ -285,37 +308,200 @@ const exercicios = tid => T('Treino_Exercicios').filter(x => x.treino_id === tid
 const projetosVivos = () => T('Projetos').filter(p => !p.excluido_em);
 const lancs = () => T('Fin_Lancamentos').filter(l => !B(l.cancelado));
 const corCat = nome => { const c = T('Fin_Categorias').find(x => x.nome === nome); return (c && c.cor) || corDe(nome || 'Outros'); };
-function faturaMes(l) {
-  const c = T('Fin_Cartoes').find(x => x.nome === l.cartao);
-  const fech = c ? num(c.dia_fechamento) : 0;
-  const m = String(l.data).slice(0, 7);
-  return fech && +String(l.data).slice(8, 10) > fech ? mesAdd(m, 1) : m;
+/* ---------- categorias, subcategorias e bancos ---------- */
+const CAT_PADRAO = [
+  ['Alimentação', '#35C759', ['Bar e Bebidas', 'Cafeterias', 'Restaurante ou Delivery', 'Supermercado']],
+  ['Assinaturas', '#5AC8FA', ['Aplicativos', 'Revistas e Jornais', 'Serviços Digitais']],
+  ['Caridade e Doações', '#FF4D6D', ['Ajuda a Familiares e Amigos', 'Doações a ONGs e Instituições', 'Dízimo e Ofertas']],
+  ['Compras e Lazer', '#FF6FB5', ['Arte e Música', 'Cinema, Teatro e Shows', 'Coisas para Casa', 'Eletrônicos', 'Esportes e Equipamentos', 'Eventos e Atividades', 'Festas e Encontros', 'Fotografia', 'Jogos e Entretenimento', 'Pets e Suprimentos', 'Presentes', 'Roupas e Acessórios']],
+  ['Educação e Desenvolvimento', '#8E5BD9', ['Cursos e Treinamentos', 'Livros e Materiais', 'Material Escolar', 'Mensalidades Escolares']],
+  ['Emergências', '#FF3B30', ['Despesas Emergenciais', 'Cartão']],
+  ['Empréstimos', '#8E8A86', ['Cartão de Crédito', 'Empréstimos Pessoais', 'Financiamento de Veículo', 'Limite', 'Pessoas']],
+  ['Entretenimento Digital', '#B388FF', ['Aplicativos', 'Jogos Online']],
+  ['Hobbies e Atividades', '#14B8A6', ['Arte e Música', 'Esportes e Equipamentos', 'Fotografia']],
+  ['Impostos e Taxas', '#FF8A3D', ['IPTU', 'IR ou IPVA']],
+  ['Investimentos', '#A3A322', ['Ações e Fundos', 'Criptomoedas', 'Proventos de Investimentos', 'Renda Fixa', 'Investimentos em mim']],
+  ['Manutenção e Reparos', '#55555C', ['Reparos de Eletrodomésticos', 'Reparos Domésticos']],
+  ['Moradia', '#8B5E3C', ['Aluguel', 'Condomínio', 'Financiamento de Imóvel', 'Gás', 'Internet e Telefone', 'Luz', 'Reformas e Melhorias', 'Água']],
+  ['Outros', '#6B6B70', []],
+  ['Pagamentos', '#2F4BA8', ['Boleto', 'Cartão de Crédito', 'Pagamentos Regulares', 'PIX, TED ou DOC', 'Transferências entre Minhas Contas', 'Transferências para Outras Pessoas']],
+  ['Pandora', '#B5622F', ['Petshop e Acessórios', 'Ração e Alimentação', 'Veterinário e Medicamentos']],
+  ['Poupança', '#6CC070', ['Fundo de Emergência', 'Reserva de Curto Prazo', 'Reserva de Longo Prazo']],
+  ['Renda', '#1B7F2A', ['Aluguéis Recebidos', 'Aposentadoria e Pensão', 'Auxílio do Governo', 'Renda Extra', 'Rendimentos de Investimentos', 'Salários e Bônus', 'Trabalho por Conta Própria'], 'entrada'],
+  ['Saúde e Bem-Estar', '#B3121F', ['Academia e Fitness', 'Bem-Estar (Spa, Terapias)', 'Consultas e Tratamentos', 'Dentista', 'Farmácia e Medicamentos', 'Planos de Saúde', 'Óptica']],
+  ['Seguros', '#2F66D0', ['Seguro de Automóvel', 'Seguro de Vida', 'Seguro Residencial']],
+  ['Serviços Financeiros e Bancários', '#4B1FA8', ['Assinaturas Financeiras', 'Taxas de Contas Bancárias']],
+  ['Streaming', '#E5322D', ['Áudio', 'Podcasts', 'Vídeo']],
+  ['Transporte', '#B5B015', ['Aplicativos de Mobilidade', 'Combustível', 'Estacionamento e Pedágio', 'IPVA e Licenciamento', 'Manutenção do Carro', 'Transporte Público']],
+  ['Viagem', '#2BB3A8', ['Alimentação em Viagem', 'Hospedagem', 'Passagens e Transporte', 'Passeios e Lazer']]
+];
+// nomes antigos → [categoria nova, subcategoria]
+const CAT_ANTIGA = {
+  Casa: ['Moradia'], Comida: ['Alimentação'], Lazer: ['Compras e Lazer'], Estudos: ['Educação e Desenvolvimento'],
+  'Saúde': ['Saúde e Bem-Estar'], 'Salário': ['Renda', 'Salários e Bônus'], Extra: ['Renda', 'Renda Extra'], Pets: ['Pandora']
+};
+const subsExtras = () => lerJson(cfg('subcats'), {});
+const subsDe = cat => ((CAT_PADRAO.find(c => c[0] === cat) || [0, 0, []])[2]).concat(subsExtras()[cat] || []);
+function subDe(l) {
+  const s = cfg('sub|' + l.id);
+  const v = s || (l.recorrente_id ? cfg('sub|' + l.recorrente_id) : '') || '';
+  return v === '-' ? '' : v;
 }
+function setSub(id, sub, herdada) { if (sub || herdada || cfg('sub|' + id)) setCfg('sub|' + id, sub || '-'); }
+const catsDoTipo = tipo => T('Fin_Categorias').filter(c => (c.tipo || 'saida') === tipo).sort((a, b) => num(a.ordem) - num(b.ordem));
+const cartaoEmUso = c => B(c.ativo) || c.ativo === '' || c.ativo === undefined;
+const cartoesAtivos = () => T('Fin_Cartoes').filter(cartaoEmUso);
+function bancos() {
+  const b = cartoesAtivos().map(c => [c.nome, c.nome, c.cor]);
+  if (!acha('Fin_Cartoes', 'Carteira')) b.push(['Carteira', 'Carteira', '#8E8A86']);
+  return b;
+}
+// Troca as categorias antigas pelas novas, uma vez só (depois de já ter baixado a planilha).
+function migrarCategorias() {
+  if (cfg('cats_v') === '2' || (conn().url && !sincronizou)) return;
+  const antigas = T('Fin_Categorias').slice();
+  CAT_PADRAO.forEach(([nome, cor, , tipo], i) => {
+    const x = acha('Fin_Categorias', nome);
+    put('Fin_Categorias', x ? { nome, ordem: i + 1 } : { nome, cor, tipo: tipo || 'saida', limite_mensal: '', ordem: i + 1 });
+  });
+  antigas.forEach(c => {
+    const para = CAT_ANTIGA[c.nome]; if (!para) return;
+    const [nova, sub] = para;
+    ['Fin_Lancamentos', 'Fin_Recorrentes'].forEach(t => T(t).filter(l => l.categoria === c.nome).forEach(l => {
+      put(t, Object.assign({}, l, { categoria: nova }));
+      if (sub) setCfg('sub|' + l.id, sub);
+    }));
+    if (num(c.limite_mensal)) put('Fin_Categorias', { nome: nova, limite_mensal: num((acha('Fin_Categorias', nova) || {}).limite_mensal) + num(c.limite_mensal) });
+    apaga('Fin_Categorias', c);
+  });
+  setCfg('cats_v', '2');
+}
+
+function gravarEdicao(id) {
+  const l = achaLanc(id), f = formDados(), valor = calcular(f.valor);
+  if (valor <= 0) { toast('Coloca o valor'); return false; }
+  if (!f.data) { toast('Coloca a data'); return false; }
+  const novos = { valor, descricao: f.descricao.trim() || f.sub || f.categoria, categoria: f.categoria, cartao: f.cartao };
+  const mudou = f.data !== String(l.data).slice(0, 10) || valor !== num(l.valor) || ['descricao', 'categoria', 'cartao'].some(k => novos[k] !== (l[k] || ''));
+  const mudouSub = f.sub !== subDe(l);
+  const r = f.escopo === 'todos' && T('Fin_Recorrentes').find(x => x.id === l.recorrente_id);
+  const subFixa = r ? cfg('sub|' + r.id) : '';
+  if (mudou) put('Fin_Lancamentos', Object.assign({}, l, novos, { data: f.data }));
+  if (mudouSub) setSub(l.id, f.sub, l.recorrente_id && cfg('sub|' + l.recorrente_id));
+  if (r) {
+    const irmaos = T('Fin_Lancamentos').filter(x => x.recorrente_id === r.id && x.id !== l.id);
+    // os meses anteriores ficam como estavam
+    if (subFixa) irmaos.filter(x => String(x.data) <= String(l.data) && !cfg('sub|' + x.id)).forEach(x => setCfg('sub|' + x.id, subFixa));
+    put('Fin_Recorrentes', Object.assign({}, r, novos));
+    setSub(r.id, f.sub);
+    irmaos.filter(x => String(x.data) > String(l.data) && !pago(x.id) && !B(x.cancelado)).forEach(x => { put('Fin_Lancamentos', Object.assign({}, x, novos)); setSub(x.id, f.sub, subFixa); });
+  }
+  return true;
+}
+
+/* calculadora do campo de valor */
+function calcular(txt) {
+  const t = String(txt ?? '').match(/\d[\d.,]*|,\d+|[+\-−×÷*\/]/g) || [];
+  const termos = []; let op = '+';
+  t.forEach(x => {
+    if (!/\d/.test(x)) { op = x; return; }
+    const v = num(x);
+    if (op === '×' || op === '*') termos[termos.length - 1] *= v;
+    else if (op === '÷' || op === '/') termos[termos.length - 1] = v ? termos[termos.length - 1] / v : 0;
+    else termos.push(op === '-' || op === '−' ? -v : v);
+    op = '+';
+  });
+  return Math.round(termos.reduce((a, b) => a + b, 0) * 100) / 100;
+}
+const emReais = v => v.toFixed(2).replace('.', ',');
+const campoValor = valor => `<div class="vcalc"><input name="valor" inputmode="decimal" placeholder="0,00" value="${e(valor)}" required><button type="button" class="ibtn" data-act="calcAbrir" aria-label="Calculadora">${svgP('M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01')}</button></div>`;
+const TECLAS = ['C', '⌫', '÷', '×', '7', '8', '9', '−', '4', '5', '6', '+', '1', '2', '3', '=', '0', ',', 'OK'];
+function fecharCalc(form) {
+  const t = form.querySelector('.teclado'); if (t) t.remove();
+  const inp = form.querySelector('[name=valor]');
+  inp.readOnly = false;
+  if (/[+−×÷*\/]/.test(inp.value)) inp.value = emReais(calcular(inp.value));
+  resumoRec(form);
+}
+
+/* escolha de categoria › subcategoria dentro da folha aberta */
+let CP = null;
+function catPainel(cat, criando) {
+  const sheet = $('.sheet'); if (!sheet || !CP) return;
+  let box = sheet.querySelector('.catp');
+  if (!box) { box = document.createElement('div'); box.className = 'catp'; sheet.appendChild(box); }
+  sheet.classList.add('escolhendo');
+  const dot = cor => `<i class="bola" style="background:${e(cor)}"></i>`;
+  const linha = (act, v, txt, cor) => `<button type="button" class="li" data-act="${act}" data-v="${e(v)}">${dot(cor)}<span class="sp">${e(txt)}</span><span class="mut">›</span></button>`;
+  const novo = (rotulo, act) => criando
+    ? `<div class="row" style="margin:12px 0"><input name="novo" placeholder="Nome" maxlength="40"><button type="button" class="btn sm" data-act="${act}">Criar</button></div>`
+    : `<button type="button" class="btn ghost full" style="margin:12px 0" data-act="catNovo">+ ${rotulo}</button>`;
+  CP.cat = cat;
+  box.innerHTML = cat
+    ? `<div class="row"><button type="button" class="ibtn" data-act="catVoltar" aria-label="Voltar">‹</button><h2 class="sp">${e(cat)}</h2></div>
+      ${novo('Criar subcategoria', 'subCriar')}<div class="card list">${linha('catOk', '', 'Sem subcategoria', '#3A3133')}${subsDe(cat).map(x => linha('catOk', x, x, corCat(cat))).join('')}</div>`
+    : `<div class="row"><button type="button" class="ibtn" data-act="catFechar" aria-label="Voltar">‹</button><h2 class="sp">Categoria</h2></div>
+      ${novo('Criar categoria', 'catCriar')}<div class="card list">${catsDoTipo(CP.tipo).map(c => linha('catVer', c.nome, c.nome, corCat(c.nome))).join('')}</div>`;
+  sheet.scrollTop = 0;
+}
+function catFechar() {
+  const sheet = $('.sheet'); if (!sheet) return;
+  const box = sheet.querySelector('.catp'); if (box) box.remove();
+  sheet.classList.remove('escolhendo'); posRodas();
+}
+const catRotulo = (cat, sub) => cat
+  ? `<i class="bola" style="background:${e(corCat(cat))}"></i><span class="sp">${e(cat)}${sub ? ' › ' + e(sub) : ''}</span><span class="mut">›</span>`
+  : '<span class="sp mut">Escolher categoria</span><span class="mut">›</span>';
+function catEscolhida(sub) {
+  const cat = CP.cat;
+  $('.sheet [name=categoria]').value = cat; $('.sheet [name=sub]').value = sub;
+  $('.sheet .catsel').innerHTML = catRotulo(cat, sub);
+  catFechar();
+}
+
+const FREQS = [['semanal', 'Semanal', 'Semanalmente'], ['quinzenal', 'Quinzenal', 'Quinzenalmente'], ['mensal', 'Mensal', 'Mensalmente'], ['bimestral', 'Bimestral', 'Bimestralmente'], ['trimestral', 'Trimestral', 'Trimestralmente'], ['semestral', 'Semestral', 'Semestralmente'], ['anual', 'Anual', 'Anualmente']];
+const dataN = (ini, f, i) => f === 'semanal' ? addDays(ini, 7 * i) : f === 'quinzenal' ? addDays(ini, 15 * i) : addMonths(ini, i * ({ bimestral: 2, trimestral: 3, semestral: 6, anual: 12 }[f] || 1));
+const fimMes = m => addDays(mesAdd(m, 1) + '-01', -1);
 function ocorrencias(r, de, ate) {
   const out = []; if (!r.inicio) return out;
-  const f = r.frequencia || 'mensal';
-  const max = r.tipo === 'parcelada' ? num(r.parcelas_total) || 999 : 9999;
-  if (f === 'semanal') {
-    let d = r.inicio, i = 0;
-    while (d <= ate && i < max) { if (d >= de) out.push(d); d = addDays(d, 7); i++; }
-    return out;
-  }
-  const passo = { mensal: 1, trimestral: 3, semestral: 6, anual: 12 }[f] || 1;
-  for (let i = 0; i < max && i < 600; i++) {
-    const d = addMonths(r.inicio, i * passo);
+  const max = num(r.parcelas_total) || (r.tipo === 'parcelada' ? 999 : 9999);
+  for (let i = 0; i < max && i < 1500; i++) {
+    const d = dataN(r.inicio, r.frequencia || 'mensal', i);
     if (d > ate) break; if (d >= de) out.push(d);
   }
   return out;
 }
+const lancDe = (r, d) => ({
+  id: 'r_' + r.id + '_' + d, data: d, descricao: r.descricao, valor: num(r.valor), tipo: r.movimento || 'saida', categoria: r.categoria,
+  forma: r.forma, cartao: r.cartao, recorrente_id: r.id, criado_em: new Date().toISOString()
+});
+// Lançamento real ou, num mês futuro, a conta fixa que ainda não foi gravada.
+function achaLanc(id) {
+  const l = T('Fin_Lancamentos').find(x => x.id === id); if (l) return l;
+  const m = /^r_(.+)_(\d{4}-\d{2}-\d{2})$/.exec(id);
+  const r = m && T('Fin_Recorrentes').find(x => x.id === m[1]);
+  return r ? lancDe(r, m[2]) : null;
+}
+function lancsDoMes(m) {
+  const L = lancs().filter(l => String(l.data).slice(0, 7) === m);
+  if (m > today().slice(0, 7)) T('Fin_Recorrentes').filter(r => B(r.ativo)).forEach(r => ocorrencias(r, m + '-01', fimMes(m)).forEach(d => {
+    const l = lancDe(r, d); if (!acha('Fin_Lancamentos', l.id)) L.push(l);
+  }));
+  return L;
+}
+const pago = id => B(cfg('pago|' + id));
+function situacao(l) {
+  const ent = l.tipo === 'entrada';
+  if (pago(l.id)) return [ent ? 'Recebido' : 'Pago', 'var(--pos)'];
+  if (ent) return ['A receber', 'var(--mut)'];
+  return String(l.data).slice(0, 10) < today() ? ['Atrasado', 'var(--neg)'] : ['Não pago', '#FFB703'];
+}
 function gerarRecorrentes() {
   const hoje = today(), limite = addDays(hoje, -400);
   T('Fin_Recorrentes').filter(r => B(r.ativo)).forEach(r => {
-    ocorrencias(r, r.inicio > limite ? r.inicio : limite, hoje).forEach(d => {
-      const id = 'r_' + r.id + '_' + d;
-      if (!acha('Fin_Lancamentos', id)) put('Fin_Lancamentos', {
-        id, data: d, descricao: r.descricao, valor: num(r.valor), tipo: r.movimento || 'saida', categoria: r.categoria,
-        forma: r.forma, cartao: r.cartao, recorrente_id: r.id, criado_em: new Date().toISOString()
-      });
+    ocorrencias(r, r.inicio > limite ? r.inicio : limite, fimMes(hoje.slice(0, 7))).forEach(d => {
+      const l = lancDe(r, d);
+      if (!acha('Fin_Lancamentos', l.id)) put('Fin_Lancamentos', l);
     });
   });
 }
@@ -328,10 +514,8 @@ function apagarProjetoDeVez(p) {
   T('Projetos_Checks').filter(i => i.projeto_id === p.id).forEach(i => apaga('Projetos_Checks', i));
   apaga('Projetos', p);
 }
-function manutencao() { gerarRecorrentes(); limparLixeira(); aplicarTema(); }
+function manutencao() { migrarCategorias(); gerarRecorrentes(); limparLixeira(); aplicarTema(); }
 
-const AUTORES = {"Sêneca":"Nasceu em Córdoba, na Hispânia romana, por volta do ano 4 a.C. Foi filósofo estoico, escritor e político, e chegou a ser tutor e conselheiro do imperador Nero. Escreveu as Cartas a Lucílio e ensaios como Sobre a brevidade da vida. Morreu em 65 d.C., obrigado por Nero a tirar a própria vida.","Marco Aurélio":"Nasceu em Roma, em 121 d.C. Foi imperador romano de 161 a 180 e filósofo estoico. Governou entre guerras e uma peste, e escrevia diários pessoais para se manter firme: as Meditações, hoje um dos textos mais lidos do estoicismo.","Epicteto":"Nasceu em Hierápolis (atual Turquia), por volta de 50 d.C. Foi escravo, ganhou a liberdade e virou um dos grandes mestres do estoicismo. Não escreveu nada: seu aluno Arriano reuniu os ensinamentos no Manual (Encheirídion) e nos Discursos.","Confúcio":"Nasceu no estado de Lu, na China, em 551 a.C. Foi pensador e professor. Suas ideias sobre ética, respeito, estudo e bom governo moldaram a China por mais de dois mil anos e foram reunidas pelos discípulos nos Analectos.","Benjamin Franklin":"Nasceu em Boston, em 1706. Foi um dos Pais Fundadores dos Estados Unidos: escritor, cientista, diplomata e inventor (do para-raios e das lentes bifocais). Ajudou a redigir a Declaração de Independência e fundou uma das primeiras bibliotecas por assinatura do país.","Aristóteles":"Nasceu em Estagira, na Grécia, em 384 a.C. Foi aluno de Platão e professor de Alexandre, o Grande. Escreveu sobre lógica, ética, política, biologia e física, e fundou o Liceu, em Atenas.","Buda":"Nasceu como Sidarta Gautama, em Lumbini (atual Nepal), por volta do século V a.C. Era um príncipe que deixou a vida de luxo para buscar o fim do sofrimento e, segundo a tradição, alcançou o despertar. É o fundador do budismo.","Lao-Tsé":"Figura da China antiga (século VI a.C., segundo a tradição). É considerado o autor do Tao Te Ching e o fundador do taoismo, que ensina a viver em harmonia com o fluxo natural das coisas. Historiadores ainda debatem se foi uma pessoa só.","Miyamoto Musashi":"Nasceu no Japão, por volta de 1584. Foi samurai e venceu dezenas de duelos. Criou o estilo de duas espadas e também foi pintor. Pouco antes de morrer, em 1645, escreveu O Livro dos Cinco Anéis.","Virgílio":"Nasceu perto de Mântua, na Itália, em 70 a.C. É o maior poeta de Roma. Escreveu a Eneida, poema épico sobre a origem de Roma, além das Bucólicas e das Geórgicas.","Nietzsche":"Nasceu em Röcken, na Alemanha, em 1844. Foi filólogo e filósofo, e virou professor universitário aos 24 anos. Escreveu Assim falou Zaratustra e Além do bem e do mal, e criticou a moral tradicional.","Theodore Roosevelt":"Nasceu em Nova York, em 1858. Foi o 26º presidente dos Estados Unidos (1901–1909). Criou parques e florestas nacionais e ganhou o Nobel da Paz em 1906 por ajudar a encerrar a guerra entre Rússia e Japão.","Martin Luther King Jr.":"Nasceu em Atlanta (EUA), em 1929. Foi pastor e líder do movimento pelos direitos civis, defendendo a luta não violenta contra a segregação. Fez o discurso \"Eu tenho um sonho\" (1963) e ganhou o Nobel da Paz em 1964. Foi assassinado em 1968.","Shakespeare":"Nasceu em Stratford-upon-Avon (Inglaterra), em 1564. Foi dramaturgo e poeta. Escreveu cerca de 37 peças, como Hamlet, Romeu e Julieta, Macbeth e Otelo, além de 154 sonetos. Morreu em 1616.","Ernest Hemingway":"Nasceu em Oak Park (EUA), em 1899. Foi escritor e jornalista, autor de O velho e o mar, Adeus às armas e Por quem os sinos dobram. Ganhou o Pulitzer em 1953 e o Nobel de Literatura em 1954.","Platão":"Nasceu em Atenas, por volta de 428 a.C. Foi discípulo de Sócrates e fundou a Academia, uma das primeiras escolas de filosofia. Escreveu diálogos como A República e O Banquete.","Horácio":"Nasceu em Venúsia (Itália), em 65 a.C. Foi poeta na época do imperador Augusto e escreveu as Odes e as Sátiras. É dele a expressão \"carpe diem\" (aproveite o dia).","Ovídio":"Nasceu em Sulmona (Itália), em 43 a.C. Foi poeta romano, autor de Metamorfoses e Arte de Amar. Foi exilado por Augusto numa cidade junto ao mar Negro, onde morreu por volta de 17 d.C.","Xunzi":"Nasceu na China, por volta de 310 a.C. Foi filósofo confucionista e defendia que o ser humano se aperfeiçoa pelo estudo e pela disciplina. Sua obra leva o mesmo nome: Xunzi.","Leonardo da Vinci":"Nasceu em Vinci (Itália), em 1452. Foi pintor, inventor, engenheiro e anatomista. Pintou a Mona Lisa e A Última Ceia, e seus cadernos trazem estudos de voo, anatomia e máquinas.","James Clear":"Escritor americano que estuda e ensina sobre hábitos. É autor de Hábitos Atômicos (2018), best-seller mundial que mostra como pequenas mudanças diárias geram grandes resultados.","Péricles, segundo Tucídides":"Péricles nasceu em Atenas, por volta de 495 a.C. Foi o estadista que liderou Atenas na sua era de ouro: fortaleceu a democracia e impulsionou a construção do Partenon. A frase vem do discurso fúnebre registrado pelo historiador Tucídides.","J. R. R. Tolkien":"Nasceu em Bloemfontein (África do Sul), em 1892. Foi escritor e professor da Universidade de Oxford. Criou a Terra-média em O Hobbit (1937) e O Senhor dos Anéis.","J. K. Rowling":"Nasceu em Yate (Inglaterra), em 1965. Escreveu a série Harry Potter, que vendeu centenas de milhões de livros no mundo e virou filmes.","Nelson Mandela":"Nasceu em Mvezo (África do Sul), em 1918. Lutou contra o apartheid e ficou 27 anos preso. Ganhou o Nobel da Paz em 1993 e foi o primeiro presidente eleito democraticamente do país (1994–1999).","Maya Angelou":"Nasceu em St. Louis (EUA), em 1928. Foi poeta, escritora e ativista dos direitos civis. Escreveu Eu sei por que o pássaro canta na gaiola (1969) e recebeu a Medalha Presidencial da Liberdade.","Malala Yousafzai":"Nasceu em Mingora (Paquistão), em 1997. É ativista pela educação das meninas e sobreviveu a um ataque do Talibã em 2012. Ganhou o Nobel da Paz em 2014, aos 17 anos: a pessoa mais jovem a receber o prêmio.","Audre Lorde":"Nasceu em Nova York, em 1934. Foi poeta, ensaísta e ativista. Escreveu sobre feminismo, racismo e identidade, e é autora de Irmã Outsider.","Guimarães Rosa":"Nasceu em Cordisburgo (MG), em 1908. Foi médico, diplomata e escritor. Autor de Sagarana e Grande Sertão: Veredas (1956), revolucionou a prosa brasileira. Foi membro da Academia Brasileira de Letras.","Fernando Pessoa":"Nasceu em Lisboa, em 1888. Foi poeta e criou heterônimos, vozes de poetas diferentes, como Álvaro de Campos, Ricardo Reis e Alberto Caeiro. Em vida, publicou o livro Mensagem (1934); o Livro do Desassossego saiu depois.","Gandhi":"Nasceu em Porbandar (Índia), em 1869. Foi advogado e líder da independência da Índia, defendendo a não violência, como na Marcha do Sal (1930). Ficou conhecido como Mahatma, \"grande alma\".","Steve Jobs":"Nasceu em São Francisco (EUA), em 1955. Cofundou a Apple e liderou o lançamento do Macintosh, do iPod, do iPhone e do iPad. Também comandou o estúdio Pixar.","Provérbio inglês":"Ditado popular de autoria desconhecida, passado de geração em geração na Inglaterra.","Provérbio chinês":"Ditado popular de autoria desconhecida, passado de geração em geração na China.","Musônio Rufo":"Nasceu na Etrúria (Itália), no século I d.C. Foi filósofo estoico romano e professor de Epicteto. Defendia que filosofia se pratica no dia a dia e que as mulheres também deviam estudá-la.","Will Durant, resumindo Aristóteles":"Will Durant nasceu em North Adams (EUA), em 1885. Foi historiador e filósofo, autor de A História da Civilização (com Ariel Durant), que ganhou o Pulitzer em 1968. A frase é o resumo que ele fez do pensamento de Aristóteles sobre hábitos.","Heráclito":"Nasceu em Éfeso (atual Turquia), por volta de 535 a.C. Foi filósofo pré-socrático e ficou famoso por dizer que tudo muda o tempo todo: ninguém entra duas vezes no mesmo rio.","Demócrito":"Nasceu em Abdera (Grécia antiga), por volta de 460 a.C. Foi filósofo pré-socrático e um dos criadores da teoria atômica: tudo seria formado por átomos.","Hesíodo":"Nasceu em Ascra (Grécia), por volta do século VIII a.C. Foi poeta e escreveu Os Trabalhos e os Dias e a Teogonia.","Plínio, o Velho":"Nasceu em Como (Itália), em 23 d.C. Foi naturalista e comandante romano. Escreveu a História Natural, enciclopédia em 37 livros. Morreu em 79 d.C., na erupção do Vesúvio, quando tentava resgatar pessoas.","Cícero":"Nasceu em Arpino (Itália), em 106 a.C. Foi orador, advogado, político e filósofo romano, e chegou a cônsul em 63 a.C. Seus discursos e cartas são modelo de latim.","Goethe":"Nasceu em Frankfurt (Alemanha), em 1749. Foi escritor, cientista e estadista. Escreveu Fausto e Os Sofrimentos do Jovem Werther.","Samuel Johnson":"Nasceu em Lichfield (Inglaterra), em 1709. Foi escritor e crítico literário. Compilou o Dicionário da Língua Inglesa (1755), feito quase todo por ele mesmo, com poucos ajudantes.","Voltaire":"Nasceu em Paris, em 1694 (François-Marie Arouet). Foi filósofo do Iluminismo, defensor da liberdade de expressão e da tolerância religiosa. Escreveu Cândido.","Squire Bill Widener, citado por Theodore Roosevelt":"Pouco se sabe sobre ele. Theodore Roosevelt, na autobiografia, contou que aprendeu essa frase com Bill Widener, um conhecido da região de Widener's Valley, na Virgínia.","Frederick Douglass":"Nasceu escravizado em Maryland (EUA), em 1818. Fugiu, aprendeu a ler e escrever e se tornou um dos maiores oradores e líderes do movimento abolicionista. Escreveu a Narrativa da Vida de Frederick Douglass.","Thomas Edison":"Nasceu em Milan, Ohio (EUA), em 1847. Foi inventor e registrou mais de mil patentes, incluindo o fonógrafo e uma lâmpada incandescente prática. Criou o laboratório de pesquisa de Menlo Park.","Vince Lombardi":"Nasceu no Brooklyn, Nova York, em 1913. Foi técnico de futebol americano e levou o Green Bay Packers a cinco títulos da NFL, incluindo os dois primeiros Super Bowls. O troféu do Super Bowl leva o nome dele.","Chuck Close":"Nasceu em Monroe, Washington (EUA), em 1940. Foi pintor e fotógrafo, famoso pelos retratos gigantes feitos em grade. Depois de um colapso na coluna, em 1988, ficou parcialmente paralisado e voltou a pintar.","Jim Rohn":"Nasceu em Yakima, Washington (EUA), em 1930. Foi empresário e palestrante de desenvolvimento pessoal, e mentor de nomes como Tony Robbins.","Homero":"Poeta grego da antiguidade (cerca do século VIII a.C.), a quem se atribuem a Ilíada e a Odisseia, os dois grandes poemas épicos da Grécia. Quase nada se sabe com certeza sobre a vida dele.","Dante":"Nasceu em Florença, em 1265. Foi poeta e escreveu A Divina Comédia, viagem pelo Inferno, pelo Purgatório e pelo Paraíso, obra que ajudou a firmar a língua italiana na literatura.","Montaigne":"Nasceu no castelo de Montaigne (França), em 1533. Criou o ensaio como gênero literário: nos Ensaios, ele reflete sobre si mesmo, a vida, a morte e os costumes.","Kant":"Nasceu em Königsberg (Prússia), em 1724. Foi filósofo e escreveu a Crítica da Razão Pura. Defendia a autonomia da razão e uma ética baseada no dever.","Ralph Waldo Emerson":"Nasceu em Boston, em 1803. Foi ensaísta e poeta, e o principal nome do transcendentalismo americano. Escreveu Autoconfiança.","Henry David Thoreau":"Nasceu em Concord, Massachusetts (EUA), em 1817. Foi escritor e naturalista. Morou dois anos numa cabana no lago Walden, o que originou o livro Walden. Seu ensaio Desobediência Civil inspirou Gandhi e Martin Luther King Jr.","Thoreau":"Nasceu em Concord, Massachusetts (EUA), em 1817. Foi escritor e naturalista. Morou dois anos numa cabana no lago Walden, o que originou o livro Walden. Seu ensaio Desobediência Civil inspirou Gandhi e Martin Luther King Jr.","Mark Twain":"Nasceu em Florida, Missouri (EUA), em 1835 (Samuel Clemens). Foi escritor e humorista, autor de As Aventuras de Tom Sawyer e As Aventuras de Huckleberry Finn.","C. S. Lewis":"Nasceu em Belfast, em 1898. Foi escritor e professor nas universidades de Oxford e Cambridge. Criou As Crônicas de Nárnia e escreveu Cartas de um Diabo a seu Aprendiz e Cristianismo Puro e Simples.","Albert Camus":"Nasceu em Mondovi (Argélia), em 1913. Foi escritor e filósofo, autor de O Estrangeiro, O Mito de Sísifo e A Peste. Ganhou o Nobel de Literatura em 1957, aos 44 anos.","Eleanor Roosevelt":"Nasceu em Nova York, em 1884. Foi primeira-dama dos EUA (1933–1945), diplomata e ativista. Liderou a comissão que redigiu a Declaração Universal dos Direitos Humanos (1948).","Franklin D. Roosevelt":"Nasceu em Hyde Park, Nova York, em 1882. Foi o 32º presidente dos EUA e o único eleito quatro vezes. Liderou o país na Grande Depressão (com o New Deal) e na Segunda Guerra Mundial.","Winston Churchill":"Nasceu no Palácio de Blenheim (Inglaterra), em 1874. Foi primeiro-ministro do Reino Unido durante a Segunda Guerra Mundial e ganhou o Nobel de Literatura em 1953.","Helen Keller":"Nasceu em Tuscumbia, Alabama (EUA), em 1880. Ficou cega e surda antes dos 2 anos. Com a professora Anne Sullivan, aprendeu a se comunicar, formou-se na universidade, escreveu livros e defendeu os direitos de pessoas com deficiência.","Anaïs Nin":"Nasceu em Neuilly-sur-Seine (França), em 1903. Foi escritora, conhecida principalmente pelos Diários, que escreveu por décadas, além de contos e romances.","Brené Brown":"Nasceu em San Antonio, Texas (EUA), em 1965. É pesquisadora e professora. Estuda coragem, vulnerabilidade e vergonha, e escreveu A Coragem de Ser Imperfeito.","Viktor Frankl":"Nasceu em Viena, em 1905. Foi psiquiatra e sobreviveu a campos de concentração nazistas. Criou a logoterapia, que busca o sentido da vida, e escreveu Em Busca de Sentido.","John F. Kennedy":"Nasceu em Brookline, Massachusetts (EUA), em 1917. Foi o 35º presidente dos EUA (1961–1963) e lançou a meta de levar o ser humano à Lua. Foi assassinado em Dallas, em 1963.","Ruth Bader Ginsburg":"Nasceu no Brooklyn, Nova York, em 1933. Foi advogada e ministra da Suprema Corte dos EUA de 1993 até 2020. Dedicou a carreira à defesa da igualdade de gênero.","Giordano Bruno, ao ser condenado, 1600":"Giordano Bruno nasceu em Nola (Itália), em 1548. Foi frade, filósofo e astrônomo, e defendia que o universo é infinito e cheio de outros sóis. Foi queimado pela Inquisição em Roma, em 1600. A frase é atribuída a ele ao ouvir a sentença.","Martinho Lutero":"Nasceu em Eisleben (Alemanha), em 1483. Foi monge e teólogo. Em 1517 publicou as 95 teses, marco da Reforma Protestante, e traduziu a Bíblia para o alemão.","Alfred Tennyson":"Nasceu em Somersby (Inglaterra), em 1809. Foi o poeta oficial da rainha Vitória e escreveu poemas como Ulisses e In Memoriam.","William Ernest Henley":"Nasceu em Gloucester (Inglaterra), em 1849. Foi poeta e escreveu o famoso poema \"Invictus\" (1875), sobre se manter firme diante das dificuldades.","Rudyard Kipling":"Nasceu em Bombaim (Índia), em 1865. Escreveu O Livro da Selva e o poema \"Se...\". Ganhou o Nobel de Literatura em 1907, sendo o laureado mais jovem até então.","Robert Frost":"Nasceu em São Francisco (EUA), em 1874. Foi poeta, autor de \"A estrada não percorrida\", e ganhou quatro prêmios Pulitzer de poesia.","Henry S. Haskins":"Escritor americano do século XX. A frase vem do livro Meditações em Wall Street (1940).","Paulo Coelho":"Nasceu no Rio de Janeiro, em 1947. Escreveu O Alquimista (1988), um dos livros brasileiros mais vendidos e traduzidos do mundo. É membro da Academia Brasileira de Letras.","Emily Brontë":"Nasceu em Thornton (Inglaterra), em 1818. Foi escritora e poeta. Seu único romance, O Morro dos Ventos Uivantes (1847), é um clássico da literatura inglesa.","Charlotte Brontë":"Nasceu em Thornton (Inglaterra), em 1816. Escreveu Jane Eyre (1847), publicado sob o pseudônimo Currer Bell, um clássico da literatura inglesa.","Louisa May Alcott":"Nasceu em Germantown, Pensilvânia (EUA), em 1832. Escreveu Mulherzinhas (1868). Também foi abolicionista e defendeu o direito de voto das mulheres.","Mary Shelley":"Nasceu em Londres, em 1797. Começou a escrever Frankenstein aos 18 anos, e o livro saiu em 1818, considerado um dos primeiros romances de ficção científica.","Rabindranath Tagore":"Nasceu em Calcutá (Índia), em 1861. Foi poeta, músico e escritor. Foi o primeiro não europeu a ganhar o Nobel de Literatura (1913) e compôs os hinos nacionais da Índia e de Bangladesh.","Sophie Scholl":"Nasceu em Forchtenberg (Alemanha), em 1921. Era estudante e integrava o grupo de resistência não violenta Rosa Branca contra o nazismo. Foi executada em 1943, aos 21 anos.","Anne Frank":"Nasceu em Frankfurt (Alemanha), em 1929. Era uma menina judia que se escondeu em Amsterdã durante a ocupação nazista e escreveu um diário. Morreu em 1945, no campo de Bergen-Belsen. O diário foi publicado pelo pai dela depois da guerra.","Booker T. Washington":"Nasceu escravizado na Virgínia (EUA), em 1856. Tornou-se educador e fundou o Instituto Tuskegee, no Alabama. Escreveu a autobiografia Memórias de um negro americano.","Amelia Earhart":"Nasceu em Atchison, Kansas (EUA), em 1897. Foi aviadora e a primeira mulher a cruzar o Atlântico sozinha em voo (1932). Desapareceu em 1937, numa tentativa de dar a volta ao mundo de avião.","Dhammapada":"Coleção de versos budistas, atribuída aos ensinamentos de Buda, parte do cânone Pali. É um dos textos mais lidos do budismo e fala de mente, disciplina e como viver bem.","Sócrates":"Nasceu em Atenas, por volta de 470 a.C. Não escreveu nada: seu método de fazer perguntas e a ideia de \"conhecer a si mesmo\" chegaram até nós por Platão e Xenofonte. Foi condenado à morte em 399 a.C.","Kierkegaard":"Nasceu em Copenhague, em 1813. Foi filósofo e teólogo, considerado o pai do existencialismo. Escreveu Temor e Tremor e O Conceito de Angústia.","Rousseau":"Nasceu em Genebra, em 1712. Foi filósofo do Iluminismo. Escreveu Do Contrato Social e Emílio, que influenciaram a Revolução Francesa.","Epicuro":"Nasceu em Samos (Grécia), em 341 a.C. Fundou em Atenas a escola do Jardim e ensinava que a vida boa é feita de prazeres simples, amizade e ausência de medo.","M.S":"Essa é sua! Uma frase que você mesma escreveu para lembrar de si.","Naruto Uzumaki":"Protagonista de Naruto (criado por Masashi Kishimoto). Órfão e mal visto pela vila quando criança, treina sem parar para realizar o sonho de se tornar Hokage, o líder da Vila da Folha, e acaba reconhecido como herói.","Haku":"Personagem de Naruto. Jovem ninja de gelo que luta ao lado de Zabuza no arco da Terra das Ondas. Ele luta para proteger quem o aceitou.","Obito Uchiha":"Personagem de Naruto. Ninja da Folha e colega de equipe de Kakashi. Sempre valorizou os amigos acima das regras, e seu arco está entre os mais marcantes da série.","Jiraiya":"Personagem de Naruto. Um dos três Sannin lendários, mestre de Naruto e escritor de romances. Também é conhecido como o Eremita dos Sapos.","Hinata Hyuga":"Personagem de Naruto. Herdeira do clã Hyuga, começa tímida e insegura e cresce até virar uma das ninjas mais corajosas da série.","Itachi Uchiha":"Personagem de Naruto. Prodígio do clã Uchiha, carrega um dos segredos mais pesados da série e é muito admirado pelos fãs pela lealdade à vila e ao irmão, Sasuke.","Pain (Nagato)":"Personagem de Naruto. Líder da Akatsuki. Cresceu no meio de guerras e perdas, e sua visão sobre dor e paz é uma das mais discutidas da série.","Goku":"Protagonista de Dragon Ball (criado por Akira Toriyama). Guerreiro saiyajin criado na Terra, vive para treinar, superar os próprios limites e proteger o planeta.","Vegeta":"Personagem de Dragon Ball. Príncipe dos saiyajins: começa como vilão, vira aliado e eterno rival de Goku. É conhecido pelo orgulho e pela disciplina de treino.","Natsu Dragneel":"Personagem de Fairy Tail (criado por Hiro Mashima). Mago de fogo da guilda Fairy Tail, que usa a magia de Dragon Slayer. Cresceu procurando o dragão que o criou e é movido pela lealdade aos amigos.","Erza Scarlet":"Personagem de Fairy Tail (criado por Hiro Mashima). Maga de classe S da Fairy Tail, apelidada de Titânia. Famosa pela força e pela disciplina, e por trocar de armaduras em batalha.","Gray Fullbuster":"Personagem de Fairy Tail (criado por Hiro Mashima). Mago de gelo da Fairy Tail e um dos melhores amigos (e rivais) de Natsu.","Lucy Heartfilia":"Personagem de Fairy Tail (criado por Hiro Mashima). Maga de espíritos estelares que entra na Fairy Tail ao conhecer Natsu. Escritora no coração, ela é a ponte emocional do grupo.","Makarov Dreyar":"Personagem de Fairy Tail (criado por Hiro Mashima). Terceiro mestre da guilda Fairy Tail. Trata os membros como família e acredita que a guilda deve seguir o próprio coração.","Mirajane Strauss":"Personagem de Fairy Tail (criado por Hiro Mashima). Maga da Fairy Tail, a Demônio de Mira. Cuida do bar da guilda e é conhecida pela gentileza e pela força.","Elfman Strauss":"Personagem de Fairy Tail (criado por Hiro Mashima). Mago da Fairy Tail, irmão de Mirajane. Vive repetindo que um homem de verdade nunca desiste.","Juvia Lockser":"Personagem de Fairy Tail (criado por Hiro Mashima). Maga de água da Fairy Tail, de personalidade intensa e muito fiel aos amigos.","Mavis Vermillion":"Personagem de Fairy Tail (criado por Hiro Mashima). Fundadora e primeira mestra da Fairy Tail, apelidada de Tática. Fundou a guilda para que ninguém ficasse sozinho.","Rogue Cheney":"Personagem de Fairy Tail (criado por Hiro Mashima). Mago da guilda Sabertooth e Dragon Slayer das sombras. Mais tarde se junta à Fairy Tail.","Tanjiro Kamado":"Personagem de Demon Slayer (criado por Koyoharu Gotouge). Protagonista da série. Vira caçador de demônios para curar a irmã, Nezuko, e vingar a família, sem perder a gentileza.","Sabito":"Personagem de Demon Slayer (criado por Koyoharu Gotouge). Jovem espadachim e aluno de Urokodaki. Aparece no treino de Tanjiro e o ajuda a superar um limite.","Jigoro Kuwajima":"Personagem de Demon Slayer (criado por Koyoharu Gotouge). Ex-Pilar do Trovão e mestre de Zenitsu. Treinou o discípulo mesmo quando ele quis desistir.","Kyojuro Rengoku":"Personagem de Demon Slayer (criado por Koyoharu Gotouge). Pilar da Chama dos caçadores de demônios. Conhecido pelo otimismo, pela força e pela frase que inspira quem o assiste.","Giyu Tomioka":"Personagem de Demon Slayer (criado por Koyoharu Gotouge). Pilar da Água. Reservado, foi quem encontrou Tanjiro e Nezuko e o colocou no caminho de caçador de demônios.","Tamayo":"Personagem de Demon Slayer (criado por Koyoharu Gotouge). Médica e demônio que lutou do lado dos humanos. Pesquisa uma cura para os demônios.","Asta":"Personagem de Black Clover (criado por Yūki Tabata). Protagonista da série. Nasceu sem magia num mundo em que todos têm, mas treina duro e usa antimagia para realizar o sonho de ser o Imperador Mago.","Yami Sukehiro":"Personagem de Black Clover (criado por Yūki Tabata). Capitão dos Touros Negros, o esquadrão considerado o pior do reino, e mentor de Asta. Famoso por mandar todos superarem os próprios limites.","Vanessa Enoteca":"Personagem de Black Clover (criado por Yūki Tabata). Maga dos Touros Negros, usa magia de fios do destino e é muito leal ao time.","Ash Ketchum":"Protagonista do anime Pokémon (criado por Satoshi Tajiri). Treinador de Pallet Town, parceiro do Pikachu, que viaja o mundo para ser um Mestre Pokémon. Seu jeito é pura persistência e amizade.","Jessie":"Personagem do anime Pokémon. Integrante da Equipe Rocket e rival de Ash. É vilã, mas muito leal aos colegas de equipe.","Mamoru Endou":"Personagem de Super Onze (Inazuma Eleven, criado pela Level-5). Capitão e goleiro do time de futebol do colégio Raimon. Otimista, acredita no poder do time e nunca desiste do jogo.","Shuuya Gouenji":"Personagem de Super Onze (Inazuma Eleven, criado pela Level-5). Atacante principal do Raimon, de poucas palavras e chute de fogo.","Ichirouta Kazemaru":"Personagem de Super Onze (Inazuma Eleven, criado pela Level-5). Defensor do Raimon e corredor rápido, sempre querendo evoluir.","Kazuya Ichinose":"Personagem de Super Onze (Inazuma Eleven, criado pela Level-5). Jogador de futebol e antigo amigo de Endou. Volta a jogar com ele no Raimon.","Jin Kageno":"Personagem de Super Onze (Inazuma Eleven, criado pela Level-5). Jogador do Raimon, conhecido por ter a presença tão discreta que quase ninguém o nota."};
-const nomeAutor = f => String(f.autor || '').split(' · ')[0].trim();
 const temasEscolhidos = () => String(cfg('frase_temas') || '').split(',').map(s => s.trim()).filter(Boolean);
 function frasesAtivas() {
   let f = T('Frases').filter(x => B(x.ativa) || x.ativa === '');
@@ -388,13 +572,36 @@ function navBar(p, prev) {
   const a = id => { const [t, ic, h] = ATALHOS[id]; return `<a href="#/${h}" class="${id === ativo ? 'on' : ''}">${ic}<span>${t}</span></a>`; };
   return `<nav class="bn${prev ? ' prev' : ''}">${b.slice(0, meio).map(a).join('')}<button class="plus" ${prev ? '' : 'data-act="rapido"'} aria-label="Adicionar">+</button>${b.slice(meio).map(a).join('')}</nav>`;
 }
+/* ---------- foto do autor da frase ---------- */
+const APELIDOS = { 'Buda': 'Siddhartha Gautama', 'Nietzsche': 'Friedrich Nietzsche', 'Shakespeare': 'William Shakespeare', 'Dante': 'Dante Alighieri', 'Kant': 'Immanuel Kant', 'Rousseau': 'Jean-Jacques Rousseau', 'Kierkegaard': 'Søren Kierkegaard', 'Gandhi': 'Mahatma Gandhi', 'Goethe': 'Johann Wolfgang von Goethe', 'Horácio': 'Quinto Horácio Flaco', 'Cícero': 'Marco Túlio Cícero', 'Squire Bill Widener': '' };
+const nomeAutor = a => { const t = String(a || '').split(' · ')[0].trim(); return /, o Velho/.test(t) ? t : t.split(',')[0].trim(); };
+const obraAutor = a => String(a || '').split(' · ').slice(1).join(' · ');
+const semFoto = n => !n || /^prov[ée]rbio|desconhecido|an[ôo]nimo|^cr[ôo]nicas|^b[íi]blia|\d+:\d+/i.test(n);
+async function fotoAutor(n) {
+  const minha = pf('autor_foto|' + n); if (minha) return imgUrl(minha);
+  if (/^M\.?S\.?$/i.test(n)) return imgUrl(pf('foto_url'));
+  const titulo = n in APELIDOS ? APELIDOS[n] : n;
+  if (semFoto(titulo)) return '';
+  let cache = {}; try { cache = JSON.parse(localStorage.getItem('ms_autores')) || {}; } catch (err) { }
+  if (titulo in cache) return cache[titulo];
+  try {
+    let url = '';
+    for (const lingua of ['pt', 'en']) {
+      const j = await (await fetch(`https://${lingua}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=600&redirects=1&titles=${encodeURIComponent(titulo)}`)).json();
+      const pg = Object.values((j.query || {}).pages || {})[0] || {};
+      if (pg.thumbnail) { url = pg.thumbnail.source; break; }
+    }
+    cache[titulo] = url; try { localStorage.setItem('ms_autores', JSON.stringify(cache)); } catch (err) { }
+    return url;
+  } catch (err) { return ''; }
+}
 function cardFrase(f, widget) {
-  const nome = nomeAutor(f);
-  return `<div class="card frase">${f.tema ? `<div class="wl" style="margin-bottom:6px">${e(nomeTema(f.tema))}</div>` : ''}<q>${e(f.texto)}</q>
-  <div class="row aut"><span>— ${e(f.autor || '')}</span></div>
-  <div class="row" style="margin-top:10px;gap:8px">
-  ${nome ? `<button class="info" data-act="sobreAutor" data-a="${e(nome)}" aria-label="Descubra mais sobre o autor"><b>!</b><span>Descubra mais sobre o autor</span></button>` : ''}<span class="sp"></span>
-  <button class="btn sm ghost" data-act="outraFrase">Outra frase</button>${widget ? `<a class="btn sm ghost" href="./" target="_blank">App</a>` : ''}</div></div>`;
+  const n = nomeAutor(f.autor), obra = obraAutor(f.autor);
+  return `<div class="card frase"><div class="foto" data-autor="${e(n)}"></div>
+  <div class="autor"><i></i>${e(n || 'Frase do dia')}</div><q>${e(f.texto)}</q>
+  ${obra || f.tema ? `<div class="obra">${e(obra || nomeTema(f.tema))}</div>` : ''}
+  <div class="acoes">${f.id ? `<button class="btn sm ghost" data-act="favFrase" data-id="${e(f.id)}">${B(f.favorita) ? '♥' : '♡'}</button>` : ''}
+  <button class="btn sm ghost" data-act="outraFrase">Outra frase</button>${semFoto(n) ? '' : `<button class="btn sm ghost" data-act="trocarFotoAutor" data-v="${e(n)}" aria-label="Trocar a foto do autor">📷</button>`}${widget ? `<a class="btn sm ghost" href="./" target="_blank">App</a>` : ''}</div></div>`;
 }
 function prog(f, t) {
   return `<div class="prog"><b>${f} de ${t}</b><span class="mut sm">feitos hoje</span><div class="bar"><i style="width:${t ? Math.round(f / t * 100) : 0}%"></i></div></div>`;
@@ -410,7 +617,8 @@ function cardHabito(h, ds) {
     <a class="row sp" href="#/habito/${e(h.id)}" style="min-width:0"><div class="ic">${e(h.emoji || '✨')}</div>
     <div style="min-width:0"><div class="nm">${e(h.nome)}</div><div class="st">${txt}</div>
     <div class="dots">${dias.map(d => `<i class="${feito(h.id, d) ? 'f' : ''} ${doDia(h, d) ? '' : 'x'} ${d === ds ? 't' : ''}"></i>`).join('')}</div></div></a>
-    <button class="ck ${ok ? 'on' : ''}" data-act="hab" data-id="${e(h.id)}" data-d="${ds}" aria-label="Marcar">✓</button></div>`;
+    <div class="hacts"><button class="ck mini ${ok ? 'on' : ''}" data-act="hab" data-id="${e(h.id)}" data-d="${ds}" aria-label="Marcar"><i>✓</i></button>
+    <button class="impb ${imprevisto(h.id, ds) ? 'on' : ''}" data-act="impAbrir" data-id="${e(h.id)}" data-d="${ds}" aria-label="Registrar imprevisto"><i>!</i><span>imprevisto</span></button></div></div>`;
 }
 function calendario(mes, classe, act, id) {
   const [y, m] = mes.split('-').map(Number);
@@ -580,14 +788,27 @@ function iniciaDescanso(seg) {
   }, 1000);
 }
 
+const OBJ_DIETA = [['perder', 'Perder peso', 0.85, 'perder peso'], ['manter', 'Manter', 1, 'manter o peso'], ['ganhar', 'Ganhar massa', 1.1, 'ganhar massa']];
+const emCm = v => { const n = num(v); return n > 0 && n < 3 ? Math.round(n * 100) : n; };
+const objDieta = (escolhido, texto) => escolhido || (/perder|emagrec|gordura|secar/i.test(texto) ? 'perder' : /ganhar|massa|hipertrof/i.test(texto) ? 'ganhar' : 'manter');
+// v(chave) devolve o campo do perfil (salvo ou o que está sendo digitado)
+function calcDieta(v) {
+  const peso = num(v('peso_kg')), alt = emCm(v('altura_cm')), idade = num(v('idade'));
+  const nivel = String(v('nivel_atividade') || '').toLowerCase();
+  const fator = /sedent/.test(nivel) ? 1.2 : /leve/.test(nivel) ? 1.375 : /intens|muito/.test(nivel) ? 1.725 : 1.55;
+  const obj = OBJ_DIETA.find(o => o[0] === objDieta(v('objetivo_dieta'), String(v('objetivo') || '')));
+  const r10 = n => Math.round(n / 10) * 10;
+  const basal = peso && alt && idade ? r10(10 * peso + 6.25 * alt - 5 * idade + (v('sexo') === 'M' ? 5 : -161)) : 0;
+  const gasto = basal ? r10(basal * fator) : 0;
+  const orient = basal ? Math.max(basal, r10(gasto * obj[2])) : 0;
+  const sv = String(v('meta_seguir') ?? '');
+  const seguir = sv ? sv === '1' : !num(v('meta_kcal')); // quem já tinha meta própria continua com ela
+  return { basal, gasto, orient, seguir, obj, meta: seguir ? orient : num(v('meta_kcal')) };
+}
+
 function abaAlimentacao() {
   const hoje = today();
-  const peso = num(pf('peso_kg')), alt = num(pf('altura_cm')), idade = num(pf('idade')), sexo = pf('sexo') || 'F';
-  const basal = peso && alt && idade ? Math.round(10 * peso + 6.25 * alt - 5 * idade + (sexo === 'M' ? 5 : -161)) : 0;
-  const nivel = String(pf('nivel_atividade') || '').toLowerCase();
-  const fator = /sedent/.test(nivel) ? 1.2 : /leve/.test(nivel) ? 1.375 : /intens|muito/.test(nivel) ? 1.725 : 1.55;
-  const gasto = basal ? Math.round(basal * fator) : 0;
-  const meta = num(pf('meta_kcal')) || (gasto ? gasto - 500 : 0);
+  const { basal, gasto, meta } = calcDieta(pf);
   const protTxt = pf('meta_proteina_g') || '';
   const protMeta = Math.max(...(String(protTxt).match(/\d+/g) || ['0']).map(Number));
   const plano = T('Refeicoes_Plano').filter(r => B(r.ativo) || r.ativo === '').sort((a, b) => String(a.horario).localeCompare(String(b.horario)));
@@ -618,65 +839,183 @@ function abaAlimentacao() {
   <div style="height:16px"></div>`;
 }
 
+/* ---------- rosca das despesas: mês em cima, valor no centro, legendas embaixo ---------- */
+let ROSCA = null;
+const mesTitulo = m => { const n = MESES[+m.slice(5, 7) - 1]; return n[0].toUpperCase() + n.slice(1); };
+const pctCat = (v, tot) => tot ? Math.round(v / tot * 100) : 0;
+function roscaSvg(m, cats, tot, toque) {
+  let acc = 0;
+  const C = 2 * Math.PI * 100;
+  const arcos = cats.map(([c, v]) => {
+    const len = tot ? v / tot * C : 0, vao = cats.length > 1 ? 3 : 0;
+    const s = `<circle class="fatia" ${toque ? `data-act="finCat" data-v="${e(c)}"` : ''} cx="130" cy="130" r="100" fill="none" stroke="${e(corCat(c))}" stroke-width="34" stroke-dasharray="${Math.max(len - vao, 1).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}"/>`;
+    acc += len; return s;
+  }).join('');
+  return `<svg class="rosca" viewBox="0 0 260 260" role="img" aria-label="Despesas de ${mesTitulo(m)}: ${brl(tot)}">
+  <g transform="rotate(-90 130 130)"><circle cx="130" cy="130" r="100" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="34"/>${arcos}</g>
+  <g class="meio">${roscaMeio(mesTitulo(m), brl(tot), 'Despesas')}</g></svg>`;
+}
+// texto do meio; nome comprido de categoria quebra em duas linhas
+function roscaMeio(cima, valor, baixo) {
+  let linhas = [cima];
+  if (cima.length > 16 && cima.includes(' ')) {
+    const esp = [...cima.matchAll(/ /g)].map(x => x.index).sort((a, b) => Math.abs(a - cima.length / 2) - Math.abs(b - cima.length / 2))[0];
+    linhas = [cima.slice(0, esp), cima.slice(esp + 1)];
+  }
+  const tit = linhas.map((l, i) => `<text x="130" y="${104 - (linhas.length - 1 - i) * 17}" font-size="${linhas.length > 1 ? 13 : 15}" class="m">${e(l)}</text>`).join('');
+  return `${tit}<text x="130" y="139" font-size="${valor.length > 12 ? 22 : 26}" class="v">${e(valor)}</text><text x="130" y="165" font-size="15" class="m">${e(baixo)}</text>`;
+}
+function roscaHtml(m, cats, tot) {
+  ROSCA = { m, cats, tot };
+  if (!cats.some(([c]) => c === ST.catSel)) ST.catSel = null;
+  return `${roscaSvg(m, cats, tot, true)}
+  <div class="leg">${cats.map(([c, v]) => `<div class="lg" data-act="finCat" data-v="${e(c)}"><div class="row"><span class="sp">${e(c)}</span><span class="val">${brl(v)} <span class="mut">${pctCat(v, tot)}%</span></span></div><div class="bar"><i style="width:${tot ? v / tot * 100 : 0}%;background:${e(corCat(c))}"></i></div></div>`).join('')}</div>
+  ${cats.length > 7 ? '<div class="xs mut leg-dica">arraste pra ver mais</div>' : ''}`;
+}
+function pintaRosca() {
+  const leg = $('.leg'); if (!leg || !ROSCA) return;
+  const { m, cats, tot } = ROSCA, sel = cats.find(([c]) => c === ST.catSel);
+  document.querySelectorAll('.rosca .fatia').forEach(f => { f.classList.toggle('on', !!sel && f.dataset.v === sel[0]); f.classList.toggle('off', !!sel && f.dataset.v !== sel[0]); });
+  leg.querySelectorAll('.lg').forEach(l => l.classList.toggle('on', !!sel && l.dataset.v === sel[0]));
+  $('.rosca .meio').innerHTML = sel ? roscaMeio(sel[0], brl(sel[1]), pctCat(sel[1], tot) + '% do total') : roscaMeio(mesTitulo(m), brl(tot), 'Despesas');
+}
+// mais de 7 categorias: mostra 7 e o resto rola
+function ajustaRosca() {
+  const leg = $('.leg'); if (!leg) return;
+  const l = leg.querySelectorAll('.lg');
+  if (l.length > 7) leg.style.maxHeight = (l[7].offsetTop - l[0].offsetTop) + 'px';
+  leg.scrollTop = ST.legTopo || 0;
+  leg.onscroll = () => { ST.legTopo = leg.scrollTop; };
+  pintaRosca();
+}
 function vFinancas() {
   const m = ST.finMes || today().slice(0, 7);
-  const L = lancs().filter(l => String(l.data).slice(0, 7) === m).sort((a, b) => String(b.data).localeCompare(String(a.data)));
+  const L = lancsDoMes(m).sort((a, b) => String(b.data).localeCompare(String(a.data)));
   const ent = L.filter(l => l.tipo === 'entrada').reduce((s, l) => s + num(l.valor), 0);
   const saidas = L.filter(l => l.tipo !== 'entrada');
   const sai = saidas.reduce((s, l) => s + num(l.valor), 0);
   const porCat = {};
   saidas.forEach(l => { const c = l.categoria || 'Outros'; porCat[c] = (porCat[c] || 0) + num(l.valor); });
   const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
-  let acc = 0;
-  const fatias = cats.map(([c, v]) => { const p = sai ? v / sai * 100 : 0; const s = `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${e(corCat(c))}" stroke-width="6" pathLength="100" stroke-dasharray="${p.toFixed(2)} ${(100 - p).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}"/>`; acc += p; return s; }).join('');
   const limites = T('Fin_Categorias').filter(c => num(c.limite_mensal) > 0 && c.tipo !== 'entrada');
-  const cartoes = T('Fin_Cartoes').filter(c => B(c.ativo) || c.ativo === '');
-  const credito = lancs().filter(l => l.forma === 'credito' && l.cartao);
+  const meses = [0, 1, 2].map(i => mesAdd(m, i)), porMes = meses.map(mm => mm === m ? L : lancsDoMes(mm));
+  const nomes = cartoesAtivos().map(c => c.nome);
+  porMes.forEach(x => x.forEach(l => { if (l.tipo !== 'entrada' && l.cartao && !nomes.includes(l.cartao)) nomes.push(l.cartao); }));
+  const grupos = nomes.filter(n => !solto(n)).map(n => cartaoHtml(n, m, meses, porMes)).join('');
+  const carteira = saidas.filter(l => solto(l.cartao)), entradas = L.filter(l => l.tipo === 'entrada');
+  const lista = (titulo, itens, nada) => `<div class="lbl">${titulo} <span class="mut sm">${brl(itens.reduce((s, l) => s + num(l.valor), 0))}</span></div>
+  <div class="card list">${itens.length ? itens.map(linhaLanc).join('') : `<div class="empty">${nada}</div>`}</div>`;
   const prox = proximasContas();
   return topo('Finanças') + `
   <div class="mes"><button class="ibtn" data-act="finMes" data-n="-1">‹</button><b>${mesNome(m)}</b><button class="ibtn" data-act="finMes" data-n="1">›</button></div>
   <div class="sum3"><div><span>Entrou</span><b class="pos">${brl(ent)}</b></div><div><span>Saiu</span><b class="neg">${brl(sai)}</b></div><div><span>Sobrou</span><b>${brl(ent - sai)}</b></div></div>
   <div class="lbl">Pra onde foi</div>
-  <div class="card">${cats.length ? `<div class="donut"><svg viewBox="0 0 42 42"><circle r="15.915" cx="21" cy="21" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="6"/>${fatias}</svg>
-   <div class="leg">${cats.map(([c, v]) => `<div><i style="background:${e(corCat(c))}"></i><span class="sp">${e(c)}</span><b>${Math.round(v / sai * 100)}%</b></div><div class="xs mut" style="padding:0 0 4px 18px">${brl(v)}</div>`).join('')}</div></div>` : '<div class="empty">Nenhum gasto neste mês.</div>'}</div>
+  <div class="card">${cats.length ? roscaHtml(m, cats, sai) : '<div class="empty">Nenhum gasto neste mês.</div>'}</div>
   ${limites.length ? `<div class="lbl">Limites <a href="#/categorias">editar</a></div><div class="card">${limites.map(c => {
     const g = porCat[c.nome] || 0, p = g / num(c.limite_mensal) * 100;
     return `<div style="margin-bottom:12px"><div class="row sm"><i style="width:9px;height:9px;border-radius:50%;background:${e(c.cor)}"></i><b class="sp">${e(c.nome)}</b><span class="${p >= 100 ? 'neg' : p >= 80 ? '' : 'mut'}">${brl(g)} de ${brl(c.limite_mensal)}</span></div>
     <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, p)}%;background:${p >= 100 ? '#FF4D5E' : e(c.cor)}"></i></div></div>`;
   }).join('')}</div>` : ''}
-  <div class="lbl">Cartões <a href="#/cartoes">editar</a></div>
-  ${cartoes.length ? cartoes.map(c => `<div class="card cart" style="border-left-color:${e(c.cor || '#888')}"><div class="row"><b class="sp">${e(c.nome)}</b>${c.dia_vencimento ? `<span class="xs mut">vence dia ${e(c.dia_vencimento)}</span>` : ''}</div>
-   <div class="row sm" style="margin-top:8px">${[0, 1, 2].map(i => { const mm = mesAdd(m, i); const v = credito.filter(l => l.cartao === c.nome && faturaMes(l) === mm).reduce((s, l) => s + num(l.valor), 0); return `<div class="sp"><div class="xs mut">${MESES[+mm.slice(5) - 1].slice(0, 3)}</div><b>${brl(v)}</b></div>`; }).join('')}</div></div>`).join('') : vazio('Nenhum cartão.')}
+  <div class="lbl">Cartões <a data-act="escolherCartoes">escolher</a></div>
+  ${grupos || `<button class="btn ghost full" data-act="escolherCartoes">Escolher cartões</button>`}
+  ${lista('Carteira', carteira, 'Nada na carteira neste mês.')}
+  ${lista('Entradas', entradas, 'Nenhuma entrada neste mês.')}
   ${prox.length ? `<div class="lbl">Próximas contas <a href="#/contas">contas fixas</a></div><div class="card list">${prox.map(p => `<div class="li"><div class="tile" style="width:40px;height:40px;font-size:13px;border-color:${e(corCat(p.categoria))};background:${tint(corCat(p.categoria))}">${dm(p.data)}</div>
     <div class="sp"><b>${e(p.descricao)}</b><div class="xs mut">${e(p.tag)}</div></div><b class="${p.tipo === 'entrada' ? 'pos' : ''}">${brl(p.valor)}</b></div>`).join('')}</div>` : ''}
-  <div class="lbl">Lançamentos <span class="mut sm">${L.length}</span></div>
-  <div class="card list">${L.length ? L.map(l => `<div class="li" data-act="verLanc" data-id="${e(l.id)}"><i style="width:10px;height:10px;border-radius:50%;background:${e(corCat(l.categoria))};flex:none"></i>
-    <div class="sp" style="min-width:0"><b>${e(l.descricao || l.categoria)}</b><div class="xs mut">${dm(l.data)} · ${e(l.categoria || '')}${l.cartao ? ' · ' + e(l.cartao) : l.forma ? ' · ' + e(l.forma) : ''}</div></div>
-    <b class="${l.tipo === 'entrada' ? 'pos' : 'neg'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</b></div>`).join('') : '<div class="empty">Nada lançado neste mês.</div>'}</div>
   <div class="grid2" style="margin-top:4px"><a class="btn ghost" href="#/categorias">Categorias</a><a class="btn ghost" href="#/caixinhas">Caixinhas</a><a class="btn ghost" href="#/contas">Contas fixas</a><a class="btn ghost" href="#/cartoes">Cartões</a></div>
   <button class="fab" data-act="novoLanc" aria-label="Novo lançamento">+</button><div style="height:20px"></div>`;
 }
+// sem cartão (ou Carteira) é pago um por um
+const solto = nome => !nome || nome === 'Carteira';
+const rotuloCat = l => (l.categoria || '') + (subDe(l) ? ' › ' + subDe(l) : '');
+const linhaLanc = l => `<div class="li arrasta" data-act="verLanc" data-id="${e(l.id)}" data-pagar="${e(l.id)}"><i style="width:10px;height:10px;border-radius:50%;background:${e(corCat(l.categoria))};flex:none"></i>
+  <div class="sp" style="min-width:0"><b>${e(l.descricao || l.categoria)}</b><div class="xs mut">${dm(l.data)} · ${e(rotuloCat(l))}${l.tipo === 'entrada' && l.cartao ? ' · ' + e(l.cartao) : ''}</div><div class="xs" style="color:${situacao(l)[1]}">● ${situacao(l)[0]}</div></div>
+  <b class="${l.tipo === 'entrada' ? 'pos' : 'neg'}" style="white-space:nowrap">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</b>
+  <button class="ck pg ${pago(l.id) ? 'on' : ''}" data-act="pagar" data-id="${e(l.id)}" aria-label="${l.tipo === 'entrada' ? 'Marcar recebido' : 'Marcar pago'}">✓</button></div>`;
+const doCartao = (lista, nome) => lista.filter(l => l.tipo !== 'entrada' && l.cartao === nome);
+function cartaoHtml(nome, m, meses, porMes) {
+  const c = T('Fin_Cartoes').find(x => x.nome === nome) || {};
+  const itens = doCartao(porMes[0], nome), soma = x => x.reduce((s, l) => s + num(l.valor), 0);
+  const total = soma(itens), falta = soma(itens.filter(l => !pago(l.id))), quitado = itens.length > 0 && itens.every(l => pago(l.id));
+  const vence = num(c.dia_vencimento) ? m + '-' + pad(Math.min(num(c.dia_vencimento), +fimMes(m).slice(8))) : fimMes(m);
+  const [txt, cor] = quitado ? ['Pago', 'var(--pos)'] : vence < today() ? ['Atrasado', 'var(--neg)'] : ['Não pago', '#FFB703'];
+  const aberto = !!(ST.cartAberto || {})[nome];
+  return `<div class="card cart arrasta" data-cartao="${e(nome)}" style="border-left-color:${e(c.cor || '#888')}">
+  <div class="row" data-act="cartAbrir" data-v="${e(nome)}" style="gap:12px"><div class="sp" style="min-width:0"><b>${e(nome)}</b> <span class="mut">${aberto ? '▾' : '▸'}</span>
+    <div class="xs mut">${c.dia_vencimento ? 'vence dia ' + e(c.dia_vencimento) + ' · ' : ''}${plural(itens.length, 'cobrança', 'cobranças')}</div>
+    ${itens.length ? `<div class="xs" style="color:${cor}">● ${txt}${!quitado && falta < total ? ' · falta ' + brl(falta) : ''}</div>` : ''}</div>
+   <b style="white-space:nowrap">${brl(total)}</b>${itens.length ? `<button class="ck pg ${quitado ? 'on' : ''}" data-act="pagarCartao" data-v="${e(nome)}" aria-label="Marcar ${e(nome)} como pago">✓</button>` : ''}</div>
+  <div class="xs mut" style="margin-top:8px">${[1, 2].map(i => `${MESES[+meses[i].slice(5) - 1].slice(0, 3)} ${brl(soma(doCartao(porMes[i], nome)))}`).join(' · ')}</div>
+  ${aberto ? `<div class="list dentro">${itens.map(l => `<div class="li" data-act="verLanc" data-id="${e(l.id)}"><i style="width:8px;height:8px;border-radius:50%;background:${e(corCat(l.categoria))};flex:none"></i>
+     <div class="sp" style="min-width:0"><b class="sm">${e(l.descricao || l.categoria)}</b><div class="xs mut">${dm(l.data)} · ${e(rotuloCat(l))}</div></div>
+     <span class="sm" style="white-space:nowrap">${pago(l.id) ? '<span class="pos">✓</span> ' : ''}${brl(l.valor)}</span></div>`).join('') || '<div class="empty">Nada neste mês.</div>'}</div>
+   <button class="btn ghost full sm" data-act="novoNoCartao" data-v="${e(nome)}">+ Adicionar cobrança</button>` : ''}</div>`;
+}
+function quitarCartao(nome, desfazer) {
+  const itens = doCartao(lancsDoMes(ST.finMes || today().slice(0, 7)), nome); if (!itens.length) return;
+  const quitado = itens.every(l => pago(l.id));
+  if (quitado && !desfazer) return toast('Já está pago');
+  itens.forEach(l => {
+    if (quitado) return apaga('Config', { chave: 'pago|' + l.id });
+    if (!acha('Fin_Lancamentos', l.id)) put('Fin_Lancamentos', l);
+    if (!pago(l.id)) setCfg('pago|' + l.id, '1');
+  });
+  render(); toast(quitado ? nome + ': desmarcado' : nome + ' pago ✓');
+}
+
+/* arrastar da direita pra esquerda = marcar como pago */
+let arr = null, fimArrasto = -1000;
+document.addEventListener('touchstart', ev => {
+  const el = ev.target.closest && ev.target.closest('.arrasta');
+  arr = el && ev.touches.length === 1 ? { el, x: ev.touches[0].clientX, y: ev.touches[0].clientY, dx: 0, lado: null } : null;
+}, { passive: true });
+document.addEventListener('touchmove', ev => {
+  if (!arr) return;
+  const dx = ev.touches[0].clientX - arr.x, dy = ev.touches[0].clientY - arr.y;
+  if (arr.lado === null && Math.hypot(dx, dy) > 10) arr.lado = Math.abs(dx) > Math.abs(dy) * 1.4 && dx < 0;
+  if (!arr.lado) return;
+  arr.dx = Math.max(-120, Math.min(0, dx));
+  arr.el.style.transition = 'none'; arr.el.style.transform = `translateX(${arr.dx}px)`;
+  arr.el.classList.toggle('vai', arr.dx <= -80);
+}, { passive: true });
+function soltarArrasto(ev) {
+  const a = arr; arr = null; if (!a || !a.lado) return;
+  fimArrasto = performance.now();
+  a.el.style.transition = ''; a.el.style.transform = ''; a.el.classList.remove('vai');
+  if (ev.type !== 'touchend' || a.dx > -80) return;
+  if (a.el.dataset.cartao) return quitarCartao(a.el.dataset.cartao);
+  const id = a.el.dataset.pagar;
+  if (pago(id)) return toast('Já está marcado');
+  ACT.pagar({ id }); toast('Marcado ✓');
+}
+document.addEventListener('touchend', soltarArrasto);
+document.addEventListener('touchcancel', soltarArrasto);
+// o dedo que arrastou não conta como toque
+document.addEventListener('click', ev => { if (performance.now() - fimArrasto < 350) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+
 function proximasContas() {
   const de = addDays(today(), 1), ate = addDays(today(), 30), out = [];
-  T('Fin_Recorrentes').filter(r => B(r.ativo)).forEach(r => ocorrencias(r, de, ate).forEach(d => out.push({ data: d, descricao: r.descricao, valor: num(r.valor), categoria: r.categoria, tipo: r.movimento || 'saida', tag: 'fixa · ' + (r.frequencia || 'mensal') })));
-  lancs().filter(l => l.data >= de && l.data <= ate && l.parcela).forEach(l => out.push({ data: l.data, descricao: l.descricao, valor: num(l.valor), categoria: l.categoria, tipo: l.tipo, tag: `parcela ${l.parcela}/${l.parcelas_total}` }));
+  T('Fin_Recorrentes').filter(r => B(r.ativo)).forEach(r => ocorrencias(r, de, ate).forEach(d => {
+    const id = 'r_' + r.id + '_' + d, l = acha('Fin_Lancamentos', id);
+    const v = l || r; if (!pago(id) && !(l && B(l.cancelado))) out.push({ data: l ? l.data : d, descricao: v.descricao, valor: num(v.valor), categoria: v.categoria, tipo: r.movimento || 'saida', tag: 'fixa · ' + (r.frequencia || 'mensal') });
+  }));
+  lancs().filter(l => l.data >= de && l.data <= ate && l.parcela && !pago(l.id)).forEach(l => out.push({ data: l.data, descricao: l.descricao, valor: num(l.valor), categoria: l.categoria, tipo: l.tipo, tag: `parcela ${l.parcela}/${l.parcelas_total}` }));
   return out.sort((a, b) => a.data.localeCompare(b.data)).slice(0, 8);
 }
 function vCategorias() {
   const cs = T('Fin_Categorias').slice().sort((a, b) => num(a.ordem) - num(b.ordem));
   return topo('Categorias e limites', { voltar: true }) + `<p class="sm mut">Toque na bolinha pra trocar a cor. O limite é por mês, e o WhatsApp te avisa em 80% e em 100%.</p>
   <div class="card list">${cs.map(c => `<div class="li"><input type="color" value="${e(c.cor || '#888888')}" style="width:42px;flex:none" data-on="campo" data-t="Fin_Categorias" data-k="${e(c.nome)}" data-f="cor">
-   <div class="sp"><b>${e(c.nome)}</b><div class="xs mut">${c.tipo === 'entrada' ? 'entrada' : 'gasto'}</div></div>
+   <div class="sp"><b>${e(c.nome)}</b><div class="xs mut" data-act="subsVer" data-v="${e(c.nome)}">${c.tipo === 'entrada' ? 'entrada' : 'gasto'} · ${plural(subsDe(c.nome).length, 'subcategoria', 'subcategorias')} ›</div></div>
    ${c.tipo === 'entrada' ? '' : `<input inputmode="decimal" placeholder="limite R$" style="width:110px" value="${num(c.limite_mensal) ? e(c.limite_mensal) : ''}" data-on="campoNum" data-t="Fin_Categorias" data-k="${e(c.nome)}" data-f="limite_mensal">`}
    <button class="ibtn" style="width:34px;height:34px;color:#FF8A95" data-act="tirarCat" data-id="${e(c.nome)}">×</button></div>`).join('')}</div>
   <button class="btn ghost full" data-act="novaCat">+ Nova categoria</button>`;
 }
 function vCartoes() {
   const cs = T('Fin_Cartoes');
-  return topo('Cartões', { voltar: true }) + `<p class="sm mut">Com o dia de fechamento, cada compra no crédito cai na fatura certa.</p>
+  return topo('Cartões', { voltar: true }) + `<p class="sm mut">Cada gasto ou entrada fica no banco que você escolher.</p>
   ${cs.map(c => `<div class="card cart" style="border-left-color:${e(c.cor || '#888')}"><div class="row"><b class="sp">${e(c.nome)}</b><input type="color" value="${e(c.cor || '#888888')}" style="width:42px" data-on="campo" data-t="Fin_Cartoes" data-k="${e(c.nome)}" data-f="cor"></div>
-   <div class="grid2"><div><label class="f">Fecha dia</label><input inputmode="numeric" value="${e(c.dia_fechamento || '')}" data-on="campoNum" data-t="Fin_Cartoes" data-k="${e(c.nome)}" data-f="dia_fechamento"></div>
-   <div><label class="f">Vence dia</label><input inputmode="numeric" value="${e(c.dia_vencimento || '')}" data-on="campoNum" data-t="Fin_Cartoes" data-k="${e(c.nome)}" data-f="dia_vencimento"></div></div>
+   <div><label class="f">Vence dia</label><input inputmode="numeric" value="${e(c.dia_vencimento || '')}" data-on="campoNum" data-t="Fin_Cartoes" data-k="${e(c.nome)}" data-f="dia_vencimento"></div>
    <label class="f">Limite (R$)</label><input inputmode="decimal" value="${e(c.limite || '')}" data-on="campoNum" data-t="Fin_Cartoes" data-k="${e(c.nome)}" data-f="limite">
    <div class="row" style="margin-top:12px"><label class="sm row sp"><input type="checkbox" ${B(c.ativo) || c.ativo === '' ? 'checked' : ''} data-on="campoBool" data-t="Fin_Cartoes" data-k="${e(c.nome)}" data-f="ativo"> Em uso</label>
    <button class="btn sm danger" data-act="tirarCartao" data-id="${e(c.nome)}">Excluir</button></div></div>`).join('')}
@@ -684,9 +1023,9 @@ function vCartoes() {
 }
 function vContas() {
   const rs = T('Fin_Recorrentes');
-  return topo('Contas fixas', { voltar: true }) + `<p class="sm mut">Elas se lançam sozinhas na data certa. Na véspera e no dia, o WhatsApp te lembra.</p>
+  return topo('Contas fixas', { voltar: true }) + `<p class="sm mut">Elas entram sozinhas no mês certo; é só marcar quando pagar. Na véspera e no dia, o WhatsApp te lembra.</p>
   <div class="card list">${rs.length ? rs.map(r => `<div class="li"><i style="width:10px;height:10px;border-radius:50%;background:${e(corCat(r.categoria))};flex:none"></i>
-   <div class="sp"><b>${e(r.descricao)}</b><div class="xs mut">${brl(r.valor)} · ${e(r.frequencia || 'mensal')} · desde ${dm(r.inicio)}${r.cartao ? ' · ' + e(r.cartao) : ''}</div></div>
+   <div class="sp"><b>${e(r.descricao)}</b><div class="xs mut">${brl(r.valor)} · ${e(r.frequencia || 'mensal')} · desde ${dm(r.inicio)}${num(r.parcelas_total) ? ' · ' + num(r.parcelas_total) + ' vezes' : ''}${r.cartao ? ' · ' + e(r.cartao) : ''}</div></div>
    <label class="row xs"><input type="checkbox" ${B(r.ativo) ? 'checked' : ''} data-on="campoBool" data-t="Fin_Recorrentes" data-k="${e(r.id)}" data-f="ativo"> ativa</label>
    <button class="ibtn" style="width:34px;height:34px;color:#FF8A95" data-act="tirarConta" data-id="${e(r.id)}">×</button></div>`).join('') : '<div class="empty">Nenhuma conta fixa.</div>'}</div>
   <button class="btn ghost full" data-act="novoLanc" data-rep="fixa">+ Nova conta fixa</button>`;
@@ -695,11 +1034,11 @@ function vCaixinhas() {
   const cx = T('Fin_Caixinhas');
   return topo('Caixinhas', { voltar: true }) + (cx.length ? cx.map(c => {
     const p = num(c.meta_valor) ? num(c.guardado) / num(c.meta_valor) * 100 : 0; const cor = c.cor || corDe(c.id);
-    return `<div class="card"><div class="row"><div class="tile" style="border-color:${e(cor)};background:${tint(cor)}">${e(c.emoji || '💰')}</div>
-    <div class="sp"><b>${e(c.nome)}</b><div class="xs mut">${brl(c.guardado)}${num(c.meta_valor) ? ' de ' + brl(c.meta_valor) : ''}${c.prazo ? ' · até ' + dm(c.prazo) + '/' + String(c.prazo).slice(2, 4) : ''}</div></div>
-    <button class="btn sm" data-act="guardar" data-id="${e(c.id)}">+ / −</button></div>
-    ${num(c.meta_valor) ? `<div class="bar" style="margin-top:12px"><i style="width:${Math.min(100, p)}%;background:${e(cor)}"></i></div>` : ''}
-    <div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="editCaixinha" data-id="${e(c.id)}">Editar</button><span class="sp"></span><button class="btn sm danger" data-act="tirarCaixinha" data-id="${e(c.id)}">Excluir</button></div></div>`;
+    return `<div class="card meta-foto" ${fundoAttr(c.id, cor)}><div class="row"><div class="tile" style="border-color:${e(cor)};background:#141213">${e(c.emoji || '💰')}</div><span class="sp"></span><button class="btn sm" data-act="guardar" data-id="${e(c.id)}">+ / −</button></div>
+    <div class="meta-pe"><div class="wl">Meu sonho</div><b class="meta-nome">${e(c.nome)}</b>
+    ${num(c.meta_valor) ? `<div class="row"><div class="bar sp" style="background:rgba(0,0,0,.65)"><i style="width:${Math.min(100, p)}%;background:${e(barraCss(cor))}"></i></div><b class="wbig contorno">${Math.min(100, Math.round(p))}%</b></div>` : ''}
+    <div class="xs">${brl(c.guardado)}${num(c.meta_valor) ? ' de ' + brl(c.meta_valor) : ' guardados'}${c.prazo ? ' · até ' + dm(c.prazo) + '/' + String(c.prazo).slice(2, 4) : ''}</div>
+    <div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="editCaixinha" data-id="${e(c.id)}">Editar</button><span class="sp"></span><button class="btn sm danger" data-act="tirarCaixinha" data-id="${e(c.id)}">Excluir</button></div></div></div>`;
   }).join('') : vazio('Nenhuma caixinha ainda. Crie uma ou me fale no Claude.')) +
     `<button class="btn ghost full" data-act="editCaixinha">+ Nova caixinha</button>`;
 }
@@ -714,7 +1053,7 @@ function vEvolucao(aba) {
   const novo = `<button class="btn sm" data-act="novoProjeto" data-v="${tipo}">Criar ${tipo === 'meta' ? 'meta' : 'projeto'}</button>`;
   return topo('Evolução') + tabs + `<p class="mut sm" style="margin:0 0 10px">${TIPOS[tipo][2]}</p>
   <div class="chips" style="margin-bottom:14px">${['todos', ...Object.keys(STATUS)].map(s => `<button class="chip ${f === s ? 'on' : ''}" data-act="projFiltro" data-v="${s}">${s === 'todos' ? 'Todos' : STATUS[s]}</button>`).join('')}</div>
-  ${ps.length ? `<div class="pgrid">${ps.map(p => `<a class="pcard" href="#/projeto/${e(p.id)}">${p.capa_url && p.icone !== 'capa' ? `<div class="cap" data-img="${e(p.capa_url)}"></div>` : ''}
+  ${ps.length ? `<div class="pgrid">${ps.map(p => `<a class="pcard" href="#/projeto/${e(p.id)}">${cfg('fundo|' + p.id) ? `<div class="cap" ${fundoAttr(p.id, p.cor || corDe(p.id))}></div>` : p.capa_url && p.icone !== 'capa' ? `<div class="cap" data-img="${e(p.capa_url)}"></div>` : ''}
     ${tileProjeto(p)}<b>${e(p.nome)}</b><span class="badge ${e(p.status)}">${e(STATUS[p.status] || p.status || '')}</span>
     ${p.proximo_passo ? `<div class="xs mut">Próximo: ${e(p.proximo_passo)}</div>` : ''}</a>`).join('')}</div>` : vazio(tipo === 'meta' ? 'Nenhuma meta aqui.' : 'Nenhum projeto aqui.', novo)}
   <div style="text-align:center;margin-top:18px"><a class="sm mut" href="#/lixeira">🗑 Lixeira${lix ? ` (${lix})` : ''}</a></div>
@@ -731,9 +1070,9 @@ function vProjeto(id) {
   let seq = 0; { let d = chk(hoje) ? hoje : addDays(hoje, -1); while (chk(d) && seq < 2000) { seq++; d = addDays(d, -1); } }
   const mes = ST.projMes[id] || hoje.slice(0, 7);
   return topo(p.nome, { voltar: true }) + `
-  ${p.capa_url ? `<div class="hero" data-img="${e(p.capa_url)}"></div>` : ''}
+  ${cfg('fundo|' + p.id) ? `<div class="hero" ${fundoAttr(p.id, c)}></div>` : p.capa_url ? `<div class="hero" data-img="${e(p.capa_url)}"></div>` : ''}
   <div class="row" style="padding:0 6px;margin-bottom:12px">${tileProjeto(Object.assign({}, p, { icone: p.icone === 'capa' ? 'emoji' : p.icone }), 64)}
-   <div class="sp" style="${p.capa_url ? 'padding-top:30px' : ''}"><h1 style="font-size:22px">${e(p.nome)}</h1><div class="sm mut">${e(p.descricao || mod.desc)}</div></div></div>
+   <div class="sp" style="${p.capa_url || cfg('fundo|' + p.id) ? 'padding-top:30px' : ''}"><h1 style="font-size:22px">${e(p.nome)}</h1><div class="sm mut">${e(p.descricao || mod.desc)}</div></div></div>
   <div class="chips" style="margin-bottom:12px">${Object.keys(STATUS).map(s => `<button class="chip ${p.status === s ? 'on' : ''}" data-act="projStatus" data-id="${e(id)}" data-v="${s}">${STATUS[s]}</button>`).join('')}</div>
   <label class="f">Próximo passo</label><input value="${e(p.proximo_passo || '')}" placeholder="O que vem agora?" data-on="campo" data-t="Projetos" data-k="${e(id)}" data-f="proximo_passo">
   ${p.modelo === 'desafio' ? `<div class="lbl">Check de hoje</div>
@@ -767,15 +1106,32 @@ function vPerfil() {
   const foto = pf('foto_url');
   const campo = (k, rot, ph = '', tipo = 'text', im = '') => `<div><label class="f">${rot}</label><input name="${k}" type="${tipo}" ${im ? `inputmode="${im}"` : ''} placeholder="${e(ph)}" value="${v(k)}"></div>`;
   const ult = T('Medidas').slice().sort((a, b) => String(b.data).localeCompare(String(a.data))).slice(0, 5);
+  const d = calcDieta(pf);
+  const nivel = String(pf('nivel_atividade') || 'leve').toLowerCase();
+  const niveis = [['sedentário', 'Parada'], ['leve (1 a 3x por semana)', 'Leve'], ['moderado (3 a 5x por semana)', 'Média'], ['intenso (6 a 7x por semana)', 'Intensa']];
+  const altura = emCm(pf('altura_cm')) || '';
   return topo('Perfil', { voltar: true }) + `<form id="fPerfil" onsubmit="return false">
   <div style="text-align:center;margin:6px 0 10px"><label style="display:inline-block;cursor:pointer"><div class="avatar" style="width:96px;height:96px;font-size:30px;margin:0 auto">${foto ? `<img data-img="${e(foto)}" alt="">` : '📷'}</div>
    <input type="file" accept="image/*" hidden data-on="fotoPerfil"><div class="xs mut" style="margin-top:6px">trocar foto</div></label></div>
   ${campo('nome', 'Nome')}${campo('missao', 'Frase ou missão', 'O que te move?')}
-  <div class="grid2">${campo('idade', 'Idade', '', 'text', 'numeric')}<div><label class="f">Sexo</label><select name="sexo"><option value="F" ${pf('sexo') !== 'M' ? 'selected' : ''}>Feminino</option><option value="M" ${pf('sexo') === 'M' ? 'selected' : ''}>Masculino</option></select></div>
-  ${campo('altura_cm', 'Altura (cm)', '', 'text', 'numeric')}${campo('peso_kg', 'Peso (kg)', '', 'text', 'decimal')}</div>
-  <label class="f">Nível de atividade</label><select name="nivel_atividade">${['sedentário', 'leve (1 a 3x por semana)', 'moderado (3 a 5x por semana)', 'intenso (6 a 7x por semana)'].map(o => `<option ${String(pf('nivel_atividade')).startsWith(o.split(' ')[0]) ? 'selected' : ''}>${o}</option>`).join('')}</select>
-  ${campo('alergias', 'Alergias', 'Ex.: camarão, lactose…')}${campo('preferencias', 'Preferências alimentares', 'O que ama, o que não come…')}${campo('objetivo', 'Objetivo')}
-  <div class="grid2">${campo('meta_kcal', 'Meta kcal', '', 'text', 'numeric')}${campo('meta_proteina_g', 'Proteína (g)', '140-150')}</div>${campo('meta_agua_l', 'Água por dia (L)', '3', 'text', 'decimal')}
+  <div class="lbl">Dados pra dieta</div><div class="card">
+   <div class="grid2">${campo('peso_kg', 'Peso (kg)', '', 'text', 'decimal')}<div><label class="f">Altura (cm)</label><input name="altura_cm" inputmode="decimal" placeholder="170" value="${e(altura)}"></div>
+   ${campo('idade', 'Idade', '', 'text', 'numeric')}<div><label class="f">Sexo</label><select name="sexo"><option value="F" ${pf('sexo') !== 'M' ? 'selected' : ''}>Feminino</option><option value="M" ${pf('sexo') === 'M' ? 'selected' : ''}>Masculino</option></select></div></div>
+   <label class="f">Atividade no dia a dia</label>${picks('nivel_atividade', niveis, (niveis.find(n => nivel.startsWith(n[0].split(' ')[0])) || niveis[1])[0])}
+   <label class="f">O que você quer</label>${picks('objetivo_dieta', OBJ_DIETA.map(o => [o[0], o[1]]), d.obj[0])}</div>
+  <div class="lbl">Seu objetivo, com suas palavras</div><div class="card">
+   <label class="f" style="margin-top:0">Conta o que você quer, sua rotina e o que gosta de comer</label><textarea name="objetivo" placeholder="Ex.: quero emagrecer mas ganhar perna. Treino às 5h, almoço marmita.">${v('objetivo')}</textarea>
+   ${campo('alergias', 'Alergias', 'Ex.: camarão, lactose…')}${campo('preferencias', 'Preferências alimentares', 'O que ama, o que não come…')}
+   <div style="height:14px"></div><button type="button" class="btn ghost full" data-act="pedirDieta">Pedir dieta ao Claude</button></div>
+  <div class="sum3" style="grid-template-columns:1fr 1fr;margin-top:14px"><div><span>🔒 Basal calculado</span><b id="dBasal"></b><span>o corpo parado (kcal)</span></div><div><span>🔒 Gasto do dia</span><b id="dGasto"></b><span>basal + atividade (kcal)</span></div></div>
+  <p class="xs mut">Calculado na hora pela fórmula de Mifflin-St Jeor. Não dá pra editar.</p>
+  <div class="lbl">Meta</div><div class="card">
+   <div class="row"><span class="sp sm mut" id="dObj"></span><b id="dOrient"></b></div>
+   <input type="hidden" name="meta_seguir" value="${d.seguir ? '1' : '0'}">
+   <label class="row" style="margin-top:12px"><input type="checkbox" id="dSeguir" ${d.seguir ? 'checked' : ''}><span class="sp">Seguir orientação<br><span class="xs mut">A meta se atualiza sozinha.</span></span></label>
+   <div id="dPropria">${campo('meta_kcal', 'Minha meta (kcal por dia)', '', 'text', 'numeric')}</div>
+   <div class="row" style="margin-top:12px"><b class="sp">Sua meta</b><b id="dMeta" style="color:var(--acc);font-size:20px"></b></div></div>
+  <div class="grid2">${campo('meta_proteina_g', 'Proteína (g)', '140-150')}${campo('meta_agua_l', 'Água por dia (L)', '3', 'text', 'decimal')}</div>
   <div style="height:14px"></div><button class="btn full" data-act="salvarPerfil">Salvar perfil</button></form>
   <div class="lbl">Peso</div><div class="card"><div class="row"><input id="pesoHoje" inputmode="decimal" placeholder="Peso de hoje (kg)"><button class="btn sm" data-act="pesoHoje">Registrar</button></div>
   ${ult.length ? `<div class="list" style="margin-top:8px">${ult.map(m => `<div class="li sm"><span class="sp mut">${dm(m.data)}/${String(m.data).slice(2, 4)}</span><b>${e(m.peso_kg)} kg</b></div>`).join('')}</div>` : ''}</div>`;
@@ -835,7 +1191,7 @@ function vAjuda() {
     ['📴', 'Sem internet', 'Tudo funciona offline. As mudanças ficam na fila e sobem sozinhas quando a internet voltar.'],
     ['💬', 'Pelo Claude', 'Fale "marquei treino hoje" ou "gastei 30 no mercado" e o Claude grava na planilha. O app puxa na próxima sync.'],
     ['✅', 'Esqueci de marcar', 'Abra o hábito (toque no nome) e toque no dia no calendário.'],
-    ['💳', 'Parcelado', 'No + escolha "Parcelado": as parcelas vão pros meses certos e aparecem nas faturas futuras.'],
+    ['💳', 'Parcelado', 'No + escolha "Parcelado": as parcelas vão pros meses certos e somam no banco escolhido.'],
     ['🔁', 'Conta fixa', 'Escolha "Fixa": ela se lança sozinha (semanal, mensal, trimestral, semestral ou anual).'],
     ['🗑', 'Lixeira', 'Projeto excluído fica 30 dias na lixeira antes de sumir.'],
     ['📲', 'Instalar', 'No Chrome: menu ⋮ › "Adicionar à tela inicial". Vira app com ícone.'],
@@ -867,7 +1223,7 @@ const diasAte = ds => Math.round((parse(ds) - parse(today())) / 86400000);
 const wVazio = t => `<div class="card wd"><div class="sm mut">${t}</div></div>`;
 const WIDGETS = [
   ['frase', 'Frase do dia', '4×2', 'Uma frase dos temas que você escolher.'],
-  ['gastos', 'Gastos do mês', '2×2', 'Quanto saiu no mês, por categoria, com as mesmas cores de Finanças.'],
+  ['gastos', 'Gastos do mês', '2×2', 'As despesas do mês num círculo, com as cores de Finanças.'],
   ['sonho', 'Meu sonho', '4×2', 'Quanto você já juntou na caixinha do seu sonho.', 'caixinha'],
   ['habitos', 'Hábitos de hoje', '4×4', 'A lista de hábitos do dia, com o check.'],
   ['seq', 'Sequência de hábitos', '4×2', 'Um quadradinho por dia que acende quando você cumpre o hábito. Hoje fica contornado.', 'habito'],
@@ -882,17 +1238,15 @@ function wGastos() {
   const tot = S.reduce((s, l) => s + num(l.valor), 0), pc = {};
   S.forEach(l => { const c = l.categoria || 'Outros'; pc[c] = (pc[c] || 0) + num(l.valor); });
   const cats = Object.entries(pc).sort((a, b) => b[1] - a[1]);
-  return `<a class="card wd" href="./#/financas" target="_blank"><div class="wl">${MESES[+m.slice(5) - 1]}</div><div class="wbig">${brl(tot)}</div><div class="xs mut">gastos</div>
-  <div class="stk">${cats.map(([c, v]) => `<i style="flex:${v};background:${e(corCat(c))}"></i>`).join('')}</div>
-  ${cats.length ? `<div class="xs mut" style="margin-top:8px">${cats.slice(0, 3).map(([c, v]) => `<span style="color:${e(corCat(c))}">●</span> ${e(c)} ${Math.round(v / tot * 100)}%`).join(' · ')}</div>` : ''}</a>`;
+  return `<a class="wd wrosca" href="./#/financas" target="_blank">${roscaSvg(m, cats, tot, false)}</a>`;
 }
 function wSonho(id) {
   const cx = T('Fin_Caixinhas'), c = cx.find(x => x.id === id) || cx[0];
   if (!c) return wVazio('Crie uma caixinha em Finanças › Caixinhas.');
   const cor = c.cor || corDe(c.id), meta = num(c.meta_valor), g = num(c.guardado), p = meta ? Math.min(100, Math.round(g / meta * 100)) : 0;
-  return `<a class="card wd" href="./#/caixinhas" target="_blank"><div class="row"><div class="tile" style="border-color:${e(cor)};background:${tint(cor)}">${e(c.emoji || '💰')}</div>
-  <div class="sp"><div class="wl">Meu sonho</div><b>${e(c.nome)}</b></div>${meta ? `<div class="wbig" style="color:${e(cor)}">${p}%</div>` : ''}</div>
-  ${meta ? `<div class="bar" style="margin-top:12px"><i style="width:${p}%;background:${e(cor)}"></i></div>` : ''}<div class="xs mut" style="margin-top:6px">${brl(g)}${meta ? ' de ' + brl(meta) : ' guardados'}</div></a>`;
+  return `<a class="card wd sonho" href="./#/caixinhas" target="_blank" ${fundoAttr(c.id, cor)}><div class="row"><div class="tile" style="border-color:${e(cor)};background:#141213">${e(c.emoji || '💰')}</div>
+  <div class="sp"><div class="wl">Meu sonho</div><b>${e(c.nome)}</b></div>${meta ? `<div class="wbig contorno">${p}%</div>` : ''}</div>
+  ${meta ? `<div class="bar" style="margin-top:12px;background:rgba(0,0,0,.65)"><i style="width:${p}%;background:${e(barraCss(cor))}"></i></div>` : ''}<div class="xs" style="margin-top:6px">${brl(g)}${meta ? ' de ' + brl(meta) : ' guardados'}</div></a>`;
 }
 function wHabitos() {
   const hoje = today(), habs = habitosAtivos().filter(h => doDia(h, hoje) || feito(h.id, hoje)), nf = habs.filter(h => feito(h.id, hoje)).length;
@@ -970,7 +1324,7 @@ function seletor(w, tipo, id) {
   return `<select data-on="cfgR" data-f="w_${w}">${ops.map(([v, t]) => `<option value="${e(v)}" ${v === id ? 'selected' : ''}>${e(t)}</option>`).join('')}</select>`;
 }
 const APK_URL = 'https://github.com/marianacaradesouza-dev/Melhor-de-si-widgets/releases/latest/download/MelhorDeSi-Widgets.apk';
-const NATIVOS = ['frase', 'gastos', 'sonho', 'habitos', 'seq', 'contagem', 'treino'];
+const NATIVOS = ['frase', 'gastos', 'sonho', 'habitos', 'seq', 'contagem', 'treino', 'conta', 'agua', 'projeto'];
 function vWidgets() {
   const c = conn(), base = location.origin + location.pathname;
   const link = (w, id) => `${base}?w=${w}${id ? '&id=' + encodeURIComponent(id) : ''}#u=${encodeURIComponent(c.url || '')}&k=${encodeURIComponent(c.k || '')}`;
@@ -980,7 +1334,8 @@ function vWidgets() {
   <li>Baixe e instale o <b style="color:var(--tx)">Melhor de Si Widgets</b> (só uma vez)</li><li>Toque em <b style="color:var(--tx)">Conectar</b> aqui embaixo</li><li>No app, toque no widget que quiser pra pôr na tela</li></ol>
   <div class="row" style="gap:8px"><a class="btn ghost sp" href="${APK_URL}">Baixar app</a>${c.url ? `<a class="btn sp" href="${e(conectar)}">Conectar</a>` : ''}</div>
   ${c.url ? '' : '<p class="xs mut" style="margin:10px 0 0">Conecte a planilha em Configurações primeiro.</p>'}
-  <p class="xs mut" style="margin:10px 0 0">O botão Conectar leva sua chave pro app. Só use no seu celular.</p></div>
+  ${c.url ? '<button class="btn ghost full" style="margin-top:8px" data-act="copiarChave">Copiar chave</button>' : ''}
+  <p class="xs mut" style="margin:10px 0 0">Se Conectar não abrir, copie a chave e cole no app de widgets. Ela dá acesso aos seus dados: não mande pra ninguém.</p></div>
   ${WIDGETS.map(([w, nome, tam, desc, tipo]) => {
     const id = tipo ? String(cfg('w_' + w) || '') : '';
     return `<div class="lbl">${nome} <span class="mut sm">${tam}</span></div><div class="wprev">${widget(w, id)}</div>
@@ -1015,8 +1370,8 @@ function abrirMenu() {
   const nome = pf('nome') || 'Seu nome', foto = pf('foto_url');
   const it = (h, i, t, s) => `<a class="it" href="#/${h}"><span>${i}</span><div>${t}${s ? `<small>${s}</small>` : ''}</div></a>`;
   camada(`<div class="drawer"><div class="me"><div class="avatar">${foto ? `<img data-img="${e(foto)}" alt="">` : e(nome[0])}</div><div><b>${e(nome)}</b><div class="xs mut">${e(pf('missao') || 'Sua frase ou missão')}</div></div></div>
-  ${it('perfil', '👤', 'Perfil', 'Nome, foto, missão e dados da dieta')}${it('config', '⚙️', 'Configurações', 'Fundo, cores, frases, avisos')}${it('evolucao', '🌱', 'Evolução', 'Projetos, metas e hábitos')}
-  ${it('financas', '💸', 'Finanças', 'Gastos, cartões e caixinhas')}${it('analises', '📊', 'Análises', 'Hábitos, finanças, treinos e metas')}${it('widgets', '🧩', 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', '💾', 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', '❓', 'Ajuda', 'Como usar cada coisa')}
+  ${it('perfil', ATALHOS.perfil[1], 'Perfil', 'Nome, foto, missão e dados da dieta')}${it('config', svgP('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4'), 'Configurações', 'Fundo, cores, frases, avisos')}${it('evolucao', ATALHOS.evolucao[1], 'Evolução', 'Projetos, metas e hábitos')}
+  ${it('financas', ATALHOS.financas[1], 'Finanças', 'Gastos, cartões e caixinhas')}${it('analises', ATALHOS.analises[1], 'Análises', 'Hábitos, saúde, evolução e finanças')}${it('widgets', ATALHOS.widgets[1], 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', svgP('M12 4v11M7 10l5 5 5-5M5 20h14'), 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', svgP('M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.7M12 17.5v.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0'), 'Ajuda', 'Como usar cada coisa')}
   <div class="xs mut" style="margin-top:20px;padding:0 6px">Melhor de Si · seus dados ficam no seu Drive</div></div>`, '.drawer');
 }
 function camada(html, sel) {
@@ -1037,6 +1392,35 @@ function fecharTudo() {
 const picks = (nome, opts, atual, extra = '') => `<input type="hidden" name="${nome}" value="${e(atual ?? '')}"><div class="chips" data-grupo="${nome}">${opts.map(([v, t, cor]) => `<button type="button" class="chip ${String(atual) === String(v) ? 'on' : ''}" data-act="pick" data-n="${nome}" data-v="${e(v)}" ${extra}>${cor ? `<i style="background:${e(cor)}"></i>` : ''}${t}</button>`).join('')}</div>`;
 const corPicks = (atual) => `<input type="hidden" name="cor" value="${e(atual)}"><div class="chips" data-grupo="cor">${VIVID.map(c => `<button type="button" class="swatch ${atual === c ? 'on' : ''}" style="background:${c}" data-act="pick" data-n="cor" data-v="${c}"></button>`).join('')}</div>`;
 const emojiPicks = (atual) => `<input type="hidden" name="emoji" value="${e(atual)}"><div class="emo" data-grupo="emoji">${EMOJIS.map(x => `<button type="button" class="${atual === x ? 'on' : ''}" data-act="pick" data-n="emoji" data-v="${x}">${x}</button>`).join('')}</div>`;
+const FUNDOS = [['', 'Padrão'], ['viagem', 'Viagem'], ['dinheiro', 'Dinheiro'], ['namorada', 'Namorada'], ['casamento', 'Casamento'], ['carro', 'Carro'], ['casa', 'Casa'], ['estudo', 'Estudo']];
+const fundoPicks = (atual, cor) => (ACT._fundo = null) || `<input type="hidden" name="fundo" value="${e(atual)}"><div class="fundos" data-grupo="fundo">${FUNDOS.map(([v, n]) => `<button type="button" class="${atual === v ? 'on' : ''}" data-act="pick" data-n="fundo" data-v="${v}" style="background-image:${v ? `url(fundos/${v}.jpg)` : `linear-gradient(90deg,#141213 10%,${e(cor)})`}"><b>${n}</b></button>`).join('')}<label class="minha ${atual === 'foto' ? 'on' : ''}"><b>📷 Minha foto</b><input type="file" accept="image/*" hidden data-on="fundoFoto"></label></div>`;
+// fundo de uma meta: a foto escolhida, um tema ou o degradê da cor
+const fundoAttr = (id, cor) => {
+  const t = String(cfg('fundo|' + id) || ''), foto = t === 'foto' && pf('fundo_foto|' + id);
+  return foto ? `data-foto-fundo="${e(foto)}" style="background-color:#141213"` : `style="background-image:${e(fundoCss(t, cor))}"`;
+};
+function salvarFundo(id, fundo) {
+  if (fundo === 'foto' && ACT._fundo) putImg('Perfil', { campo: 'fundo_foto|' + id, valor: '' }, 'valor', ACT._fundo);
+  ACT._fundo = null;
+  if ((fundo || '') !== String(cfg('fundo|' + id) || '')) setCfg('fundo|' + id, fundo || '');
+}
+const fundoCss = (tema, cor) => FUNDOS.some(f => f[0] && f[0] === tema)
+  ? `linear-gradient(90deg,rgba(20,18,19,.95) 10%,rgba(20,18,19,.72) 45%,rgba(20,18,19,0) 85%),url(fundos/${tema}.jpg)`
+  : `linear-gradient(90deg,#141213 12%,color-mix(in srgb,${cor} 45%,#141213) 55%,${cor})`;
+const barraCss = cor => `linear-gradient(90deg,color-mix(in srgb,${cor} 55%,#000),color-mix(in srgb,${cor} 85%,#fff))`;
+function pintaDieta() {
+  const f = $('#fPerfil'); if (!f) return;
+  const c = f.querySelector('#dSeguir'); f.querySelector('[name=meta_seguir]').value = c.checked ? '1' : '0';
+  const d = calcDieta(k => (f.querySelector(`[name="${k}"]`) || {}).value);
+  const kc = n => n ? '≈ ' + n.toLocaleString('pt-BR') : '–';
+  f.querySelector('#dBasal').textContent = kc(d.basal);
+  f.querySelector('#dGasto').textContent = kc(d.gasto);
+  f.querySelector('#dObj').textContent = 'Orientação pra ' + d.obj[3];
+  f.querySelector('#dOrient').textContent = d.orient ? kc(d.orient) + ' kcal' : '–';
+  f.querySelector('#dMeta').textContent = d.meta ? (d.seguir ? kc(d.meta) : d.meta.toLocaleString('pt-BR')) + ' kcal' : '–';
+  f.querySelector('#dPropria').style.display = d.seguir ? 'none' : '';
+}
+['input', 'change', 'click'].forEach(t => document.addEventListener(t, ev => { if (ev.target.closest && ev.target.closest('#fPerfil')) setTimeout(pintaDieta); }));
 const formDados = () => Object.fromEntries(new FormData($('.sheet form') || $('#fPerfil')));
 function mostrarSe(nome, valor) { $$(`[data-se="${nome}"]`).forEach(el => { el.style.display = el.dataset.v.split(',').includes(valor) ? '' : 'none'; }); }
 
@@ -1055,19 +1439,47 @@ function folhaHabito(h) {
 }
 function folhaLanc(rep) {
   const hoje = today();
-  const cats = t => T('Fin_Categorias').filter(c => (c.tipo || 'saida') === t).map(c => [c.nome, c.nome, c.cor]);
   folha(`<h2>${rep === 'fixa' ? 'Nova conta fixa' : 'Novo lançamento'}</h2><form onsubmit="return false">
   <input type="hidden" name="tipo" value="saida"><div class="seg" data-grupo="tipo" style="margin-top:8px"><button type="button" class="on" data-act="pick" data-n="tipo" data-v="saida">Gasto</button><button type="button" data-act="pick" data-n="tipo" data-v="entrada">Entrada</button></div>
-  <div class="grid2"><div><label class="f">Valor (R$)</label><input name="valor" inputmode="decimal" placeholder="0,00" required></div><div><label class="f">Data</label><input name="data" type="date" value="${hoje}"></div></div>
+  <div class="grid2"><div><label class="f">Valor (R$)</label>${campoValor('')}</div><div><label class="f">Data</label><input name="data" type="date" value="${hoje}"></div></div>
   <label class="f">Descrição</label><input name="descricao" placeholder="Ex.: Mercado">
-  <label class="f">Categoria</label><div data-se="tipo" data-v="saida">${picks('categoria', cats('saida'), '')}</div><div data-se="tipo" data-v="entrada" style="display:none">${picks('categoria_e', cats('entrada'), '')}</div>
-  <label class="f">Como pagou</label>${picks('forma', [['pix', 'Pix'], ['debito', 'Débito'], ['credito', 'Crédito'], ['dinheiro', 'Dinheiro'], ['boleto', 'Boleto']], 'pix')}
-  <div data-se="forma" data-v="credito,debito" style="display:none"><label class="f">Cartão</label>${picks('cartao', T('Fin_Cartoes').filter(c => B(c.ativo) || c.ativo === '').map(c => [c.nome, c.nome, c.cor]), '')}</div>
+  <label class="f">Categoria</label><input type="hidden" name="categoria"><input type="hidden" name="sub"><button type="button" class="catsel" data-act="catAbrir">${catRotulo('')}</button>
+  <label class="f">Banco</label>${picks('cartao', bancos(), '')}
   <label class="f">Repetir</label>${picks('rep', [['uma', 'Só uma vez'], ['parcelado', 'Parcelado'], ['fixa', 'Fixa (repete)']], rep || 'uma')}
-  <div data-se="rep" data-v="parcelado" style="display:none"><label class="f">Em quantas vezes</label><input name="parcelas" inputmode="numeric" value="2"><p class="xs mut">O valor acima é o total da compra.</p></div>
-  <div data-se="rep" data-v="fixa" style="${rep === 'fixa' ? '' : 'display:none'}"><label class="f">De quanto em quanto tempo</label><select name="frequencia"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="trimestral">Trimestral</option><option value="semestral">Semestral</option><option value="anual">Anual</option></select></div>
+  <div data-se="rep" data-v="parcelado,fixa" style="${rep === 'fixa' ? '' : 'display:none'}">
+   <p class="xs mut">Defina a frequência e quantas vezes se repete</p><div class="rec-res"></div>
+   <div class="rodas"><div><b>Recorrência</b>${roda('frequencia', FREQS, 'mensal')}</div>
+    <div data-se="rep" data-v="parcelado" style="display:none"><b>Parcelas</b>${roda('parcelas', NUMS, 2)}</div>
+    <div data-se="rep" data-v="fixa" style="${rep === 'fixa' ? '' : 'display:none'}"><b>Recorrências</b>${roda('vezes', [['', 'Sempre'], ...NUMS], '')}</div></div>
+   <p class="xs mut" data-se="rep" data-v="parcelado" style="display:none">O valor lá em cima é o total da compra.</p></div>
   <div style="height:16px"></div><button class="btn full" data-act="salvarLanc">Salvar</button></form>`);
+  posRodas();
 }
+const NUMS = Array.from({ length: 71 }, (_, i) => [i + 2, i + 2]);
+const roda = (nome, opts, atual) => `<div class="rwrap"><input type="hidden" name="${nome}" value="${atual}"><div class="roda">${opts.map(([v, t]) => `<button type="button" data-act="rodaVai" data-v="${v}" class="${String(v) === String(atual) ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+function marcaRoda(el, i) {
+  [...el.children].forEach((b, k) => b.classList.toggle('on', k === i));
+  el.previousElementSibling.value = el.children[i].dataset.v;
+  resumoRec(el.closest('form'));
+}
+function posRodas() {
+  $$('.sheet .roda').forEach(el => { if (el.offsetParent) el.scrollTop = Math.max(0, [...el.children].findIndex(b => b.classList.contains('on'))) * 40; });
+  const form = $('.sheet .rec-res'); if (form) resumoRec(form.closest('form'));
+}
+function resumoRec(form) {
+  const res = form && form.querySelector('.rec-res'); if (!res) return;
+  const v = n => (form.querySelector(`[name="${n}"]`) || {}).value;
+  const freq = v('frequencia'), nome = (FREQS.find(x => x[0] === freq) || FREQS[2])[2], total = calcular(v('valor'));
+  const vezes = n => `${n} ${freq === 'mensal' ? 'meses' : 'vezes'}`;
+  res.textContent = '↻ ' + nome + ' · ' + (v('rep') === 'parcelado'
+    ? `${v('parcelas')}x${total ? ' de ' + brl(Math.floor(total * 100 / num(v('parcelas'))) / 100) : ''}`
+    : v('vezes') ? vezes(v('vezes')) : 'sem fim');
+}
+document.addEventListener('scroll', ev => {
+  const el = ev.target; if (!el.classList || !el.classList.contains('roda')) return;
+  marcaRoda(el, Math.max(0, Math.min(el.children.length - 1, Math.round(el.scrollTop / 40))));
+}, true);
+document.addEventListener('input', ev => { if (ev.target.name === 'valor' && ev.target.form) resumoRec(ev.target.form); });
 function folhaProjeto(p, tipo) {
   const novo = !p;
   p = p || { cor: VIVID[projetosVivos().length % 8], emoji: tipo === 'meta' ? '🎯' : '🔥', icone: 'emoji', modelo: 'branco', status: 'ativo', tipo: tipo === 'meta' ? 'meta' : 'projeto' };
@@ -1080,6 +1492,7 @@ function folhaProjeto(p, tipo) {
   <div data-se="icone" data-v="emoji" style="${(p.icone || 'emoji') === 'emoji' ? '' : 'display:none'};margin-top:10px">${emojiPicks(p.emoji)}</div>
   <div style="margin-top:10px"><label class="btn ghost full">🖼 ${p.capa_url ? 'Trocar capa' : 'Escolher capa da galeria'}<input type="file" accept="image/*" hidden data-on="capa"></label><div id="capaPrev" class="xs mut" style="margin-top:6px">${p.capa_url ? 'Já tem capa.' : 'A capa aparece no topo do projeto (opcional).'}</div></div>
   <label class="f">Cor</label>${corPicks(p.cor)}
+  <label class="f">Fundo do widget</label>${fundoPicks(p.id ? String(cfg('fundo|' + p.id) || '') : '', p.cor)}
   ${novo ? `<label class="f">Modelo</label>${picks('modelo', Object.entries(MODELOS).map(([k, m]) => [k, m.emoji + ' ' + m.nome]), 'branco')}<p class="xs mut" id="modDesc">${MODELOS.branco.desc}</p>` : ''}
   <label class="f">Status</label>${picks('status', Object.entries(STATUS), p.status || 'ativo')}
   <div style="height:16px"></div><button class="btn full" data-act="salvarProjeto" data-id="${e(p.id || '')}">${novo ? 'Criar' : 'Salvar'}</button></form>`);
@@ -1106,6 +1519,7 @@ function folhaRefeicao(r) {
   r = r || {};
   folha(`<h2>${r.id ? 'Editar refeição' : 'Nova refeição no plano'}</h2><form onsubmit="return false">
   <div class="grid2"><div><label class="f">Horário</label><input type="time" name="horario" value="${e(r.horario || '')}"></div><div><label class="f">Proteína (g)</label><input name="proteina_g" inputmode="numeric" value="${e(r.proteina_g || '')}"></div></div>
+  <div class="grid2"><div><label class="f">Carboidrato (g)</label><input name="carbo_g" inputmode="numeric" value="${e(macro(r.id).c || '')}"></div><div><label class="f">Gordura (g)</label><input name="gordura_g" inputmode="numeric" value="${e(macro(r.id).g || '')}"></div></div>
   <label class="f">Nome</label><input name="nome" value="${e(r.nome || '')}" required>
   <label class="f">O que comer</label><textarea name="descricao">${e(r.descricao || '')}</textarea>
   <div style="height:16px"></div><button class="btn full" data-act="salvarRefeicao" data-id="${e(r.id || '')}">Salvar</button>
@@ -1114,6 +1528,22 @@ function folhaRefeicao(r) {
 
 /* ---------- ações ---------- */
 const ACT = {
+  impAbrir: d => { const i = imprevisto(d.id, d.d) || {}; folhaImprevisto(d.id, d.d, i.t || 'Profissional', i.c || ''); },
+  impTipo: d => folhaImprevisto(d.id, d.d, d.v, ''),
+  impCat: d => folhaImprevisto(d.id, d.d, d.tipo, d.v),
+  impNova: d => folhaImprevisto(d.id, d.d, d.tipo, '', true),
+  impCriar: d => {
+    const nome = formDados().cat.trim(); if (!nome) return toast('Dá um nome pra categoria');
+    if (!catsDe(d.tipo).includes(nome)) { const x = lerJson(cfg('imp_cats'), {}); x[d.tipo] = (x[d.tipo] || []).concat(nome); setCfg('imp_cats', JSON.stringify(x)); }
+    folhaImprevisto(d.id, d.d, d.tipo, nome);
+  },
+  impSalvar: d => { if (!d.v) return toast('Escolhe uma categoria'); setCfg('imp|' + d.d + '|' + d.id, JSON.stringify({ t: d.tipo, c: d.v })); fecharTudo(); render(); toast('Imprevisto registrado'); },
+  impTirar: d => { apaga('Config', { chave: 'imp|' + d.d + '|' + d.id }); fecharTudo(); render(); },
+  copiarChave: () => {
+    const c = conn(), chave = `melhordesi://conectar?u=${encodeURIComponent(c.url || '')}&k=${encodeURIComponent(c.k || '')}`;
+    navigator.clipboard.writeText(chave).then(() => toast('Chave copiada. Cole no app de widgets.'), () => toast('Não deu pra copiar.'));
+  },
+  anaPer: d => { ST.anaPer = d.v; render(); },
   menu: abrirMenu,
   fechar: fecharTudo,
   voltar: () => { if (history.length > 1) history.back(); else location.hash = '#/inicio'; },
@@ -1126,10 +1556,19 @@ const ACT = {
     const g = el.closest('[data-grupo]'); g.querySelectorAll('.on').forEach(b => b.classList.remove('on')); el.classList.add('on');
     const inp = el.closest('form').querySelector(`[name="${d.n}"]`); if (inp) inp.value = d.v;
     mostrarSe(d.n, d.v);
+    if (d.n === 'tipo') { const c = el.closest('form').querySelector('[name=categoria]'); if (c) { c.value = ''; el.closest('form').querySelector('[name=sub]').value = ''; el.closest('form').querySelector('.catsel').innerHTML = catRotulo(''); } }
+    if (d.n === 'rep') posRodas();
     if (d.n === 'modelo' && $('#modDesc')) $('#modDesc').textContent = MODELOS[d.v].desc;
     if (d.n === 'icone' && d.v === 'capa') el.closest('form').querySelector('[data-on=capa]').click();
   },
   tog: (d, el) => el.classList.toggle('on'),
+  rodaVai: (d, el) => { const r = el.parentElement, i = [...r.children].indexOf(el); marcaRoda(r, i); r.scrollTo({ top: i * 40, behavior: 'smooth' }); },
+  pagar: d => {
+    const l = achaLanc(d.id); if (!l) return;
+    if (!acha('Fin_Lancamentos', l.id)) put('Fin_Lancamentos', l);
+    if (pago(l.id)) apaga('Config', { chave: 'pago|' + l.id }); else setCfg('pago|' + l.id, '1');
+    fecharTudo(); render();
+  },
   hab: d => { marcarHabito(d.id, d.d); render(); },
   habDia: d => { marcarHabito(d.id, d.d); render(); },
   habMes: d => { ST.habMes[d.id] = mesAdd(ST.habMes[d.id] || today().slice(0, 7), +d.n); render(); },
@@ -1146,12 +1585,12 @@ const ACT = {
   pausarHabito: d => { const h = T('Habitos').find(x => x.id === d.id); put('Habitos', Object.assign({}, h, { ativo: !(B(h.ativo) || h.ativo === '') })); render(); },
   excluirHabito: d => folha(`<h2>Excluir hábito?</h2><p class="mut">O histórico de dias feitos continua guardado na planilha.</p><button class="btn danger full" data-act="excluirHabitoOk" data-id="${e(d.id)}">Excluir</button>`),
   excluirHabitoOk: d => { apaga('Habitos', T('Habitos').find(x => x.id === d.id)); fecharTudo(); location.hash = '#/evolucao/hab'; },
+  trocarFotoAutor: d => folha(`<h2>Foto de ${e(d.v)}</h2><p class="sm mut">Escolha uma da galeria. Ela aparece em preto e branco.</p><label class="btn full">Escolher foto<input type="file" accept="image/*" hidden data-on="fotoDoAutor" data-v="${e(d.v)}"></label>`),
   outraFrase: () => {
     const f = frasesAtivas(); if (f.length < 2) return;
     const atual = fraseDoDia(); let x; do { x = f[Math.floor(Math.random() * f.length)]; } while (x.id === atual.id);
     DB.meta.frase = { d: today(), id: x.id }; salvar(); render();
   },
-  sobreAutor: d => { const n = d.a || ''; const bio = AUTORES[n] || 'Ainda não tenho um resumo sobre essa pessoa.'; folha(`<h2>${e(n)}</h2><p style="line-height:1.5;margin:8px 0 14px">${e(bio)}</p><button class="btn full" data-act="fechar">Fechar</button>`); },
   favFrase: d => { const f = T('Frases').find(x => x.id === d.id); if (f) { put('Frases', Object.assign({}, f, { favorita: !B(f.favorita) })); render(); } },
   novaFrase: () => folha(`<h2>Nova frase</h2><form onsubmit="return false"><label class="f">Frase</label><textarea name="texto" required></textarea><label class="f">Autor</label><input name="autor" value="M.S">
     <label class="f">Tema</label>${picks('tema', TEMAS, (temasEscolhidos()[0] || 'disciplina'))}<div style="height:16px"></div><button class="btn full" data-act="salvarFrase">Salvar</button></form>`),
@@ -1214,42 +1653,125 @@ const ACT = {
   salvarRefeicao: d => {
     const f = formDados(); if (!f.nome.trim()) return;
     const base = d.id ? T('Refeicoes_Plano').find(r => r.id === d.id) : { id: uid('r'), ativo: true, ordem: T('Refeicoes_Plano').length + 1 };
-    put('Refeicoes_Plano', Object.assign({}, base, { horario: f.horario, nome: f.nome.trim(), descricao: f.descricao, proteina_g: num(f.proteina_g) || '' })); fecharTudo(); render();
+    put('Refeicoes_Plano', Object.assign({}, base, { horario: f.horario, nome: f.nome.trim(), descricao: f.descricao, proteina_g: num(f.proteina_g) || '' }));
+    if (num(f.carbo_g) || num(f.gordura_g) || macro(base.id).c || macro(base.id).g) setCfg('macro|' + base.id, JSON.stringify({ c: num(f.carbo_g), g: num(f.gordura_g) }));
+    fecharTudo(); render();
   },
   tirarRefeicao: d => { const r = T('Refeicoes_Plano').find(x => x.id === d.id); put('Refeicoes_Plano', Object.assign({}, r, { ativo: false })); fecharTudo(); render(); },
 
-  finMes: d => { ST.finMes = mesAdd(ST.finMes || today().slice(0, 7), +d.n); render(); },
+  finMes: d => { ST.finMes = mesAdd(ST.finMes || today().slice(0, 7), +d.n); ST.catSel = null; ST.legTopo = 0; render(); },
+  finCat: (d, el) => {
+    ST.catSel = ST.catSel === d.v ? null : d.v;
+    pintaRosca();
+    // tocou na fatia: leva a lista até a linha dela
+    const leg = $('.leg'), linha = leg && leg.querySelector('.lg.on');
+    if (linha && el.classList.contains('fatia')) leg.scrollTo({ top: Math.max(0, linha.offsetTop - leg.clientHeight / 2 + linha.offsetHeight / 2), behavior: 'smooth' });
+  },
   novoLanc: d => folhaLanc(d && d.rep),
+  escolherCartoes: () => folha(`<h2>Meus cartões</h2><p class="mut sm" style="margin-top:0">Marque só os que você quer usar.</p>
+    <div class="card list">${T('Fin_Cartoes').map(c => `<div class="li" data-act="usarCartao" data-v="${e(c.nome)}"><i class="bola" style="background:${e(c.cor || '#888')}"></i><span class="sp">${e(c.nome)}</span><button type="button" class="ck pg ${cartaoEmUso(c) ? 'on' : ''}" aria-label="Usar ${e(c.nome)}">✓</button></div>`).join('') || '<div class="empty">Nenhum cartão ainda.</div>'}</div>
+    <button class="btn ghost full" data-act="novoCartao">+ Novo cartão</button><div style="height:8px"></div>
+    <button class="btn ghost full" data-act="ir" data-h="#/cartoes">Cor, vencimento e excluir</button>`),
+  usarCartao: (d, el) => {
+    const c = acha('Fin_Cartoes', d.v), usar = !cartaoEmUso(c);
+    put('Fin_Cartoes', Object.assign({}, c, { ativo: usar }));
+    el.querySelector('.ck').classList.toggle('on', usar); render();
+  },
+  calcAbrir: (d, el) => {
+    const form = el.closest('form'); if (form.querySelector('.teclado')) return fecharCalc(form);
+    const inp = form.querySelector('[name=valor]'); inp.readOnly = true; inp.blur();
+    el.closest('.grid2').insertAdjacentHTML('afterend', `<div class="teclado">${TECLAS.map(k => `<button type="button" data-act="calcTecla" data-k="${k}" class="${/[÷×−+=C⌫]/.test(k) ? 'op' : k === 'OK' ? 'ok' : k === '0' ? 'zero' : ''}">${k}</button>`).join('')}</div>`);
+  },
+  calcTecla: (d, el) => {
+    const form = el.closest('form'), inp = form.querySelector('[name=valor]'), k = d.k;
+    let v = inp.value;
+    if (k === 'OK') return fecharCalc(form);
+    if (k === 'C') v = '';
+    else if (k === '⌫') v = v.slice(0, -1);
+    else if (k === '=') v = v ? emReais(calcular(v)) : '';
+    else if (/[÷×−+]/.test(k)) v = v ? v.replace(/[÷×−+]$/, '') + k : '';
+    else if (k === ',') v = /,\d*$/.test(v) ? v : v + (/\d$/.test(v) ? ',' : '0,');
+    else v += k;
+    inp.value = v; inp.scrollLeft = inp.scrollWidth; resumoRec(form);
+  },
+  cartAbrir: d => { const a = ST.cartAberto || (ST.cartAberto = {}); a[d.v] = !a[d.v]; render(); },
+  pagarCartao: d => quitarCartao(d.v, true),
+  novoNoCartao: d => {
+    folhaLanc();
+    const chip = [...document.querySelectorAll('.sheet [data-n=cartao]')].find(b => b.dataset.v === d.v); if (chip) ACT.pick(chip.dataset, chip);
+    const m = ST.finMes || today().slice(0, 7); if (m !== today().slice(0, 7)) $('.sheet [name=data]').value = m + '-01';
+  },
   salvarLanc: () => {
-    const f = formDados(); const valor = num(f.valor);
-    if (!valor) return toast('Coloca o valor');
-    const categoria = (f.tipo === 'entrada' ? f.categoria_e : f.categoria) || (f.tipo === 'entrada' ? 'Extra' : 'Outros');
-    const cartao = /credito|debito/.test(f.forma) ? f.cartao : '';
-    if (f.forma === 'credito' && !cartao) return toast('Escolhe o cartão');
-    const desc = f.descricao.trim() || categoria;
-    const base = { tipo: f.tipo, categoria, forma: f.forma, cartao, criado_em: new Date().toISOString() };
+    const f = formDados(); const valor = calcular(f.valor);
+    if (valor <= 0) return toast('Coloca o valor');
+    const categoria = f.categoria || (f.tipo === 'entrada' ? 'Renda' : 'Outros'), sub = f.sub || '';
+    const cartao = f.cartao;
+    if (!cartao) return toast('Escolhe o banco');
+    const desc = f.descricao.trim() || sub || categoria;
+    const base = { tipo: f.tipo, categoria, forma: '', cartao, criado_em: new Date().toISOString() };
+    const freq = f.frequencia || 'mensal';
     if (f.rep === 'parcelado') {
       const n = Math.max(2, Math.round(num(f.parcelas))); const g = uid('g');
       const p = Math.floor(valor * 100 / n) / 100;
-      for (let i = 0; i < n; i++) put('Fin_Lancamentos', Object.assign({}, base, { id: g + '_' + (i + 1), data: addMonths(f.data, i), descricao: `${desc} (${i + 1}/${n})`, valor: i === n - 1 ? Math.round((valor - p * (n - 1)) * 100) / 100 : p, parcela: i + 1, parcelas_total: n, grupo_id: g }));
+      for (let i = 0; i < n; i++) setSub(g + '_' + (i + 1), sub);
+      for (let i = 0; i < n; i++) put('Fin_Lancamentos', Object.assign({}, base, { id: g + '_' + (i + 1), data: dataN(f.data, freq, i), descricao: `${desc} (${i + 1}/${n})`, valor: i === n - 1 ? Math.round((valor - p * (n - 1)) * 100) / 100 : p, parcela: i + 1, parcelas_total: n, grupo_id: g }));
       toast(`${n} parcelas lançadas`);
     } else if (f.rep === 'fixa') {
-      put('Fin_Recorrentes', { id: uid('r'), descricao: desc, valor, categoria, forma: f.forma, cartao, tipo: 'fixa', movimento: f.tipo, frequencia: f.frequencia, dia: +f.data.slice(8), inicio: f.data, ativo: true, lembrete: true });
+      const rid = uid('r'); setSub(rid, sub);
+      put('Fin_Recorrentes', { id: rid, descricao: desc, valor, categoria, forma: '', cartao, tipo: 'fixa', movimento: f.tipo, frequencia: freq, parcelas_total: f.vezes ? num(f.vezes) : '', dia: +f.data.slice(8), inicio: f.data, ativo: true, lembrete: true });
       gerarRecorrentes(); toast('Conta fixa criada');
-    } else { put('Fin_Lancamentos', Object.assign({}, base, { id: uid('l'), data: f.data, descricao: desc, valor })); toast('Lançado'); }
+    } else { const id = uid('l'); setSub(id, sub); put('Fin_Lancamentos', Object.assign({}, base, { id, data: f.data, descricao: desc, valor })); toast('Lançado'); }
     fecharTudo(); render();
   },
   verLanc: d => {
-    const l = T('Fin_Lancamentos').find(x => x.id === d.id);
-    folha(`<h2>${e(l.descricao)}</h2><p class="mut">${brl(l.valor)} · ${dm(l.data)}/${String(l.data).slice(2, 4)} · ${e(l.categoria)}${l.cartao ? ' · ' + e(l.cartao) : ''}</p>
-    <label class="f">Categoria</label>${picks('categoria', T('Fin_Categorias').filter(c => (c.tipo || 'saida') === (l.tipo === 'entrada' ? 'entrada' : 'saida')).map(c => [c.nome, c.nome, c.cor]), l.categoria, `data-l="${e(l.id)}"`)}
-    <form onsubmit="return false"></form><div style="height:16px"></div>
+    const l = achaLanc(d.id);
+    const fixa = l.recorrente_id && T('Fin_Recorrentes').find(x => x.id === l.recorrente_id);
+    const verbo = l.tipo === 'entrada' ? 'recebido' : 'pago';
+    folha(`<h2>Editar lançamento</h2><form onsubmit="return false">
+    <div class="grid2"><div><label class="f">Valor (R$)</label>${campoValor(emReais(num(l.valor)))}</div><div><label class="f">Data</label><input name="data" type="date" value="${e(String(l.data).slice(0, 10))}"></div></div>
+    <label class="f">Descrição</label><input name="descricao" value="${e(l.descricao || '')}">
+    <label class="f">Categoria</label><input type="hidden" name="categoria" value="${e(l.categoria || '')}"><input type="hidden" name="sub" value="${e(subDe(l))}"><button type="button" class="catsel" data-act="catAbrir" data-l="${e(l.id)}">${catRotulo(l.categoria, subDe(l))}</button>
+    <label class="f">Banco</label>${picks('cartao', bancos(), l.cartao || '')}
+    ${fixa ? `<label class="f">Mudar</label>${picks('escopo', [['um', 'Só este mês'], ['todos', 'Este e os próximos']], 'um')}` : ''}
+    </form><div style="height:16px"></div>
+    <button class="btn full" data-act="salvarEdicao" data-id="${e(l.id)}">Salvar alterações</button><div style="height:8px"></div>
+    <button class="btn ghost full" data-act="pagarEditando" data-id="${e(l.id)}">${pago(l.id) ? 'Desmarcar ' + verbo : 'Marcar como ' + verbo}</button><div style="height:8px"></div>
     <button class="btn danger full" data-act="tirarLanc" data-id="${e(l.id)}">${l.recorrente_id ? 'Cancelar este mês' : 'Excluir lançamento'}</button>
     ${l.grupo_id ? `<div style="height:8px"></div><button class="btn danger full" data-act="tirarGrupo" data-id="${e(l.grupo_id)}">Excluir todas as parcelas</button>` : ''}`);
-    $$('.sheet [data-act=pick]').forEach(b => b.dataset.act = 'trocaCat');
   },
-  trocaCat: (d, el) => { const l = T('Fin_Lancamentos').find(x => x.id === el.dataset.l); put('Fin_Lancamentos', Object.assign({}, l, { categoria: d.v })); fecharTudo(); render(); toast('Categoria trocada'); },
-  tirarLanc: d => { const l = T('Fin_Lancamentos').find(x => x.id === d.id); if (l.recorrente_id) put('Fin_Lancamentos', Object.assign({}, l, { cancelado: true })); else apaga('Fin_Lancamentos', l); fecharTudo(); render(); },
+  salvarEdicao: d => { if (!gravarEdicao(d.id)) return; fecharTudo(); render(); toast('Lançamento atualizado'); },
+  pagarEditando: d => { if (gravarEdicao(d.id)) ACT.pagar(d); },
+  catAbrir: (d, el) => {
+    const lanc = el.dataset.l || '';
+    const tipo = lanc ? (achaLanc(lanc).tipo === 'entrada' ? 'entrada' : 'saida') : $('.sheet [name=tipo]').value;
+    CP = { tipo };
+    const cs = catsDoTipo(tipo);
+    catPainel(cs.length === 1 ? cs[0].nome : '');
+  },
+  catVer: d => catPainel(d.v),
+  catVoltar: () => catPainel(''),
+  catFechar,
+  catNovo: () => { catPainel(CP.cat, true); $('.catp [name=novo]').focus(); },
+  catCriar: () => {
+    const n = $('.catp [name=novo]').value.trim(); if (!n) return toast('Dá um nome');
+    if (!acha('Fin_Categorias', n)) put('Fin_Categorias', { nome: n, cor: VIVID[T('Fin_Categorias').length % 8], tipo: CP.tipo, limite_mensal: '', ordem: T('Fin_Categorias').length + 1 });
+    catPainel(n);
+  },
+  subCriar: () => {
+    const n = $('.catp [name=novo]').value.trim(); if (!n) return toast('Dá um nome');
+    if (!subsDe(CP.cat).includes(n)) { const x = subsExtras(); x[CP.cat] = (x[CP.cat] || []).concat(n); setCfg('subcats', JSON.stringify(x)); }
+    catEscolhida(n);
+  },
+  catOk: d => catEscolhida(d.v),
+  subsVer: d => folha(`<h2>${e(d.v)}</h2><div class="card list">${subsDe(d.v).map(x => `<div class="li"><span class="sp">${e(x)}</span>${(subsExtras()[d.v] || []).includes(x) ? `<button class="ibtn" style="width:34px;height:34px;color:#FF8A95" data-act="subTirar" data-v="${e(d.v)}" data-s="${e(x)}">×</button>` : ''}</div>`).join('') || '<div class="empty">Nenhuma ainda.</div>'}</div>
+    <form onsubmit="return false" class="row" style="margin-top:12px"><input name="novo" placeholder="Nova subcategoria" maxlength="40"><button class="btn sm" data-act="subAdd" data-v="${e(d.v)}">Criar</button></form>`),
+  subAdd: d => {
+    const n = formDados().novo.trim(); if (!n) return toast('Dá um nome');
+    if (!subsDe(d.v).includes(n)) { const x = subsExtras(); x[d.v] = (x[d.v] || []).concat(n); setCfg('subcats', JSON.stringify(x)); }
+    fecharTudo(); render(); ACT.subsVer(d);
+  },
+  subTirar: (d, el) => { const x = subsExtras(); x[d.v] = (x[d.v] || []).filter(s => s !== el.dataset.s); setCfg('subcats', JSON.stringify(x)); fecharTudo(); render(); ACT.subsVer(d); },
+  tirarLanc: d => { const l = achaLanc(d.id); if (l.recorrente_id) put('Fin_Lancamentos', Object.assign({}, l, { cancelado: true })); else apaga('Fin_Lancamentos', l); fecharTudo(); render(); },
   tirarGrupo: d => { T('Fin_Lancamentos').filter(l => l.grupo_id === d.id).forEach(l => apaga('Fin_Lancamentos', l)); fecharTudo(); render(); },
   novaCat: () => folha(`<h2>Nova categoria</h2><form onsubmit="return false"><label class="f">Nome</label><input name="nome" required>
     <label class="f">Tipo</label>${picks('tipo', [['saida', 'Gasto'], ['entrada', 'Entrada']], 'saida')}<label class="f">Cor</label>${corPicks(VIVID[T('Fin_Categorias').length % 8])}
@@ -1265,13 +1787,15 @@ const ACT = {
     const c = (d && d.id && T('Fin_Caixinhas').find(x => x.id === d.id)) || { cor: VIVID[T('Fin_Caixinhas').length % 8], emoji: '💰' };
     folha(`<h2>${c.id ? 'Editar caixinha' : 'Nova caixinha'}</h2><form onsubmit="return false"><label class="f">Nome</label><input name="nome" value="${e(c.nome || '')}" required>
     <div class="grid2"><div><label class="f">Meta (R$)</label><input name="meta_valor" inputmode="decimal" value="${e(c.meta_valor || '')}"></div><div><label class="f">Até quando</label><input type="date" name="prazo" value="${e(c.prazo || '')}"></div></div>
-    <label class="f">Ícone</label>${emojiPicks(c.emoji)}<label class="f">Cor</label>${corPicks(c.cor)}
+    <label class="f">Ícone</label>${emojiPicks(c.emoji)}<label class="f">Cor</label>${corPicks(c.cor)}<label class="f">Fundo do widget</label>${fundoPicks(c.id ? String(cfg('fundo|' + c.id) || '') : '', c.cor || corDe(c.id))}
     <div style="height:16px"></div><button class="btn full" data-act="salvarCaixinha" data-id="${e(c.id || '')}">Salvar</button></form>`);
   },
   salvarCaixinha: d => {
     const f = formDados(); if (!f.nome.trim()) return;
     const base = d.id ? T('Fin_Caixinhas').find(x => x.id === d.id) : { id: uid('c'), guardado: 0, criado_em: today() };
-    put('Fin_Caixinhas', Object.assign({}, base, { nome: f.nome.trim(), meta_valor: num(f.meta_valor) || '', prazo: f.prazo, emoji: f.emoji, cor: f.cor })); fecharTudo(); render();
+    put('Fin_Caixinhas', Object.assign({}, base, { nome: f.nome.trim(), meta_valor: num(f.meta_valor) || '', prazo: f.prazo, emoji: f.emoji, cor: f.cor }));
+    salvarFundo(base.id, f.fundo);
+    fecharTudo(); render();
   },
   guardar: d => folha(`<h2>Mexer na caixinha</h2><form onsubmit="return false"><label class="f">Valor (R$)</label><input name="v" inputmode="decimal" required>
     <div style="height:14px"></div><div class="grid2"><button class="btn" data-act="guardarOk" data-id="${e(d.id)}" data-n="1">Guardar</button><button class="btn ghost" data-act="guardarOk" data-id="${e(d.id)}" data-n="-1">Tirar</button></div></form>`),
@@ -1286,6 +1810,7 @@ const ACT = {
     const f = formDados(); if (!f.nome.trim()) return toast('Dá um nome');
     const base = d.id ? T('Projetos').find(p => p.id === d.id) : { id: uid('p'), modelo: f.modelo || 'branco', na_inicial: true, criado_em: today(), excluido_em: '' };
     const row = Object.assign({}, base, { nome: f.nome.trim(), descricao: f.descricao, icone: f.icone, emoji: f.emoji, cor: f.cor, status: f.status, tipo: f.tipo || base.tipo || 'projeto' });
+    salvarFundo(row.id, f.fundo);
     if (ACT._capa) { putImg('Projetos', row, 'capa_url', ACT._capa); ACT._capa = null; } else put('Projetos', row);
     fecharTudo(); location.hash = '#/projeto/' + row.id; render();
   },
@@ -1306,12 +1831,20 @@ const ACT = {
   apagarProjeto: d => folha(`<h2>Apagar de vez?</h2><p class="mut">Não dá pra desfazer.</p><button class="btn danger full" data-act="apagarProjetoOk" data-id="${e(d.id)}">Apagar</button>`),
   apagarProjetoOk: d => { apagarProjetoDeVez(T('Projetos').find(x => x.id === d.id)); fecharTudo(); render(); },
 
+  pedirDieta: () => {
+    const f = formDados(), d = calcDieta(k => f[k]);
+    const txt = `Monte um plano alimentar pra mim. Peso ${f.peso_kg} kg, altura ${emCm(f.altura_cm)} cm, ${f.idade} anos, sexo ${f.sexo === 'M' ? 'masculino' : 'feminino'}, atividade ${f.nivel_atividade}. Quero ${d.obj[3]}. Meta: ${d.meta} kcal, proteína ${f.meta_proteina_g || '-'} g, água ${f.meta_agua_l || '3'} L. Objetivo: ${f.objetivo || '-'}. Alergias: ${f.alergias || 'nenhuma informada'}. Preferências: ${f.preferencias || '-'}.`;
+    navigator.clipboard.writeText(txt).then(() => toast('Pedido copiado. Cole no Claude.'), () => folha(`<h2>Copie o pedido</h2><textarea readonly>${e(txt)}</textarea>`));
+  },
   salvarPerfil: () => {
     const f = formDados();
+    f.altura_cm = emCm(f.altura_cm) || '';
+    const d = calcDieta(k => f[k]);
+    if (d.seguir && d.meta) f.meta_kcal = d.meta;
     Object.entries(f).forEach(([k, v]) => { if (String(pf(k)) !== String(v)) setPf(k, v); });
     toast('Perfil salvo'); render();
   },
-  pesoHoje: () => { const v = num($('#pesoHoje').value); if (!v) return; put('Medidas', { data: today(), peso_kg: v }); setPf('peso_kg', v); toast('Peso registrado'); render(); },
+  pesoHoje: () => { const v = num($('#pesoHoje').value); if (!v) return; put('Medidas', { data: today(), peso_kg: v }); setPf('peso_kg', v); const d = calcDieta(pf); if (d.seguir && d.meta) setPf('meta_kcal', d.meta); toast('Peso registrado'); render(); },
   paleta: d => {
     setCfg('paleta', d.v);
     if (PALETAS[d.v]) { const p = PALETAS[d.v]; setCfg('cor_fundo', p[1]); setCfg('cor_principal', p[2]); setCfg('cor_destaque', p[3]); }
@@ -1367,7 +1900,7 @@ const ACT = {
 
 /* ---------- campos que salvam sozinhos ---------- */
 const ON = {
-  campo: (d, el) => { const r = acha(d.t, d.k); if (r) put(d.t, Object.assign({}, r, { [d.f]: el.value })); },
+  campo: (d, el) => { if (d.t === 'Projetos') mexeu(d.k); const r = acha(d.t, d.k); if (r) put(d.t, Object.assign({}, r, { [d.f]: el.value })); },
   campoNum: (d, el) => { const r = acha(d.t, d.k); if (r) put(d.t, Object.assign({}, r, { [d.f]: el.value.trim() === '' ? '' : num(el.value) })); },
   campoBool: (d, el) => { const r = acha(d.t, d.k); if (r) put(d.t, Object.assign({}, r, { [d.f]: el.checked })); },
   cfg: (d, el) => setCfg(d.f, el.value.trim()),
@@ -1378,6 +1911,13 @@ const ON = {
   },
   cor: (d, el) => { setCfg(d.f, el.value); aplicarTema(); },
   escurecer: (d, el) => { setCfg('escurecer_fundo', el.value); aplicarTema(); const l = el.previousElementSibling; if (l) l.querySelector('span').textContent = el.value + '%'; },
+  fotoDoAutor: async (d, el) => { if (!el.files[0]) return; const img = await lerImagem(el.files[0], 700); putImg('Perfil', { campo: 'autor_foto|' + d.v, valor: '' }, 'valor', img); fecharTudo(); render(); },
+  fundoFoto: async (d, el) => {
+    if (!el.files[0]) return; ACT._fundo = await lerImagem(el.files[0], 1100);
+    const g = el.closest('[data-grupo]'), l = el.closest('label');
+    g.querySelectorAll('.on').forEach(b => b.classList.remove('on')); l.classList.add('on'); l.style.backgroundImage = `url("${ACT._fundo.data}")`;
+    el.closest('form').querySelector('[name=fundo]').value = 'foto';
+  },
   fotoPerfil: async (d, el) => { if (!el.files[0]) return; const img = await lerImagem(el.files[0], 600); putImg('Perfil', { campo: 'foto_url', valor: '' }, 'valor', img); render(); },
   novoFundo: async (d, el) => {
     if (!el.files[0]) return; toast('Preparando a foto…');
@@ -1403,6 +1943,9 @@ document.addEventListener('click', ev => {
   if (!el) return;
   const fn = ACT[el.dataset.act]; if (!fn) return;
   ev.preventDefault();
+  const a = el.dataset.act, id = el.dataset.id;
+  if (a === 'projCheck' || a === 'projStatus') mexeu(id);
+  else if (a === 'itemFeito' || a === 'editItem') { const it = T('Projetos_Itens').find(x => x.id === id); if (it && a === 'itemFeito') mexeu(it.projeto_id); }
   fn(el.dataset, el, ev);
 });
 document.addEventListener('change', ev => { const el = ev.target.closest('[data-on]'); if (el && ON[el.dataset.on]) ON[el.dataset.on](el.dataset, el, ev); });
@@ -1428,31 +1971,6 @@ function linhaBarra(nome, v, tot, cor, dir) {
 }
 const brl0 = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const numero = (v, rot, sub) => `<div class="kpi"><b>${v}</b><span>${rot}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
-function anaHabitos() {
-  const hs = habitosAtivos(), hoje = today();
-  if (!hs.length) return vazio('Crie hábitos em Evolução pra ver as análises.');
-  const taxa = (h, dias) => { let p = 0, f = 0; for (let i = 0; i < dias; i++) { const d = addDays(hoje, -i); if (doDia(h, d)) { p++; if (feito(h.id, d)) f++; } } return [f, p]; };
-  let f30 = 0, p30 = 0; hs.forEach(h => { const [a, b] = taxa(h, 30); f30 += a; p30 += b; });
-  let f7 = 0, p7 = 0; hs.forEach(h => { const [a, b] = taxa(h, 7); f7 += a; p7 += b; });
-  // semanas (8), segunda a domingo
-  const seg = addDays(hoje, -((parse(hoje).getDay() + 6) % 7));
-  const sem = [...Array(8)].map((_, i) => {
-    const ini = addDays(seg, -7 * (7 - i)); let f = 0, p = 0;
-    for (let k = 0; k < 7; k++) { const d = addDays(ini, k); if (d > hoje) break; hs.forEach(h => { if (doDia(h, d)) { p++; if (feito(h.id, d)) f++; } }); }
-    return [dm(ini), pct(f, p), null, pct(f, p) + '%'];
-  });
-  const dw = DOW.map(() => [0, 0]);
-  for (let i = 0; i < 56; i++) { const d = addDays(hoje, -i), w = parse(d).getDay(); hs.forEach(h => { if (doDia(h, d)) { dw[w][1]++; if (feito(h.id, d)) dw[w][0]++; } }); }
-  const dws = dw.map((x, i) => [i, pct(x[0], x[1]), x[1]]).filter(x => x[2]);
-  const forte = dws.length ? dws.reduce((a, b) => b[1] > a[1] ? b : a) : null, fraco = dws.length ? dws.reduce((a, b) => b[1] < a[1] ? b : a) : null;
-  const ordem = [1, 2, 3, 4, 5, 6, 0];
-  return `<div class="kpis">${numero(pct(f7, p7) + '%', 'últimos 7 dias')}${numero(pct(f30, p30) + '%', 'últimos 30 dias')}${numero(Math.max(0, ...hs.map(sequencia)), 'maior sequência atual')}</div>
-  <div class="lbl">Semana a semana</div><div class="card">${barras(sem)}</div>
-  <div class="lbl">Dia da semana</div><div class="card">${barras(ordem.map(i => [DOW[i], pct(dw[i][0], dw[i][1]), null, dw[i][1] ? pct(dw[i][0], dw[i][1]) + '%' : '–']))}
-  ${forte && fraco && forte[0] !== fraco[0] ? `<p class="sm" style="margin:12px 0 0">💪 Dia mais forte: <b>${DOWL[DOW[forte[0]]]}</b> · 😮‍💨 mais fraco: <b>${DOWL[DOW[fraco[0]]]}</b></p>` : ''}</div>
-  <div class="lbl">Cada hábito · 30 dias</div><div class="card">${hs.map(h => { const [a, b] = taxa(h, 30), c = h.cor || corDe(h.id), s = sequencia(h), m = melhorSeq(h);
-    return linhaBarra(`${e(h.emoji || '')} ${e(h.nome)}<span class="xs mut"> · ${s} seguidos · recorde ${m}</span>`, a, b, c, pct(a, b) + '%'); }).join('')}</div>`;
-}
 function anaFinancas() {
   const L = lancs(), mesAt = today().slice(0, 7);
   if (!L.length) return vazio('Lance gastos em Finanças pra ver as análises.');
@@ -1511,11 +2029,84 @@ function anaMetas() {
   <div class="lbl">Andamento</div><div class="card">${L.filter(x => !parados.includes(x)).map(card).join('') || '<div class="sm mut">Nada andando agora.</div>'}</div>
   ${parados.length ? `<div class="lbl">Parados</div><div class="card">${parados.map(card).join('')}<p class="xs mut" style="margin:10px 0 0">Pausados, ou desafios sem check há mais de uma semana.</p></div>` : ''}`;
 }
+const PERIODOS = [['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês'], ['tri', 'Trimestre'], ['sem', 'Semestre'], ['ano', 'Ano']];
+function diasDoPeriodo(p) {
+  const hoje = today(), d = parse(hoje), y = d.getFullYear(), m = d.getMonth();
+  let ini = hoje;
+  if (p === 'semana') ini = addDays(hoje, -((d.getDay() + 6) % 7));
+  if (p === 'mes') ini = ymd(new Date(y, m, 1));
+  if (p === 'tri') ini = ymd(new Date(y, m - m % 3, 1));
+  if (p === 'sem') ini = ymd(new Date(y, m < 6 ? 0 : 6, 1));
+  if (p === 'ano') ini = ymd(new Date(y, 0, 1));
+  const out = []; for (let x = ini; x <= hoje; x = addDays(x, 1)) out.push(x);
+  return out;
+}
+const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+const rosca = (p, sub) => `<div class="card anel-card"><div class="anel" style="background:conic-gradient(var(--pri) 0 ${p}%,rgba(255,255,255,.07) ${p}% 100%)"><div><b>${p}%</b><span>cumprido</span></div></div><div class="sm mut">${sub}</div></div>`;
+function anaHab(dias) {
+  const hs = habitosAtivos();
+  if (!hs.length) return vazio('Crie hábitos em Evolução pra ver as análises.');
+  const reg = T('Habitos_Registro');
+  const linhas = hs.map(h => {
+    const datas = reg.filter(r => r.habito_id === h.id && B(r.feito)).map(r => String(r.data)).sort();
+    let ini = String(h.criado_em || '').slice(0, 10) || datas[0] || today(); if (datas[0] && datas[0] < ini) ini = datas[0];
+    let plan = 0, fz = 0, imp = 0;
+    dias.forEach(d => { if (d < ini) return; const ok = feito(h.id, d); if (!doDia(h, d) && !ok) return; plan++; if (ok) fz++; else if (imprevisto(h.id, d)) imp++; });
+    return { h, plan, fz, imp };
+  }).sort((a, b) => b.fz - a.fz);
+  const plan = linhas.reduce((t, x) => t + x.plan, 0), fz = linhas.reduce((t, x) => t + x.fz, 0);
+  return rosca(pct(fz, plan), `${fz} de ${plural(plan, 'marcação', 'marcações')}`) + `<div class="lbl">Mais praticados</div><div class="card">${linhas.map(x => {
+    const p = pct(x.fz, x.plan), q = Math.min(100 - p, pct(x.imp, x.plan));
+    return `<div class="hb"><div class="row"><span class="sp">${e(x.h.emoji || '')} ${e(x.h.nome)}</span><b class="sm">${plural(x.fz, 'dia', 'dias')}</b></div>
+    <div class="stk"><i style="width:${p}%;background:${e(x.h.cor || corDe(x.h.id))}"></i><i style="width:${q}%;background:#8E8A86"></i></div>
+    <div class="xs mut" style="margin-top:6px">${p}% feito · ${q}% imprevisto</div></div>`; }).join('')}</div>`;
+}
+function anaSaude(dias) {
+  const TR = T('Treino_Registro'), RR = T('Refeicoes_Registro');
+  const plano = T('Refeicoes_Plano').filter(r => B(r.ativo) || r.ativo === '');
+  const treinou = new Set(TR.map(r => String(r.data)));
+  const comeu = RR.filter(r => B(r.feito) && !B(r.fora_do_plano) && r.refeicao_id !== 'agua');
+  const iniT = [...treinou].sort()[0] || today(), iniR = comeu.map(r => String(r.data)).sort()[0] || today();
+  const ids = new Set(plano.map(r => r.id)), no = new Set(dias);
+  let plan = 0, fz = 0;
+  dias.forEach(d => {
+    if (d >= iniT && treinoDoDia(d)) { plan++; if (treinou.has(d)) fz++; }
+    if (d >= iniR) { plan += plano.length; fz += comeu.filter(r => String(r.data) === d && ids.has(r.refeicao_id)).length; }
+  });
+  const M = [['Proteína', '#FF4D5E', r => num((T('Refeicoes_Plano').find(x => x.id === r.refeicao_id) || {}).proteina_g)], ['Carboidrato', '#FFB703', r => num(macro(r.refeicao_id).c)], ['Gordura', '#3A86FF', r => num(macro(r.refeicao_id).g)]].map(([nome, cor, g]) => {
+    const rs = comeu.filter(r => no.has(String(r.data)) && g(r) > 0);
+    return { nome, cor, g: rs.reduce((t, r) => t + g(r), 0), dias: new Set(rs.map(r => String(r.data))).size };
+  });
+  const tot = M.reduce((t, m) => t + m.g, 0);
+  let ang = 0; const fatias = M.map(m => { const a = ang; ang += tot ? m.g / tot * 100 : 0; return `${m.cor} ${a}% ${ang}%`; }).join(',');
+  return rosca(pct(fz, plan), `${fz} de ${plan} entre treinos e refeições`) + `<div class="lbl">O que você mais consome</div><div class="card">${tot ? `<div class="pizza" style="background:conic-gradient(${fatias})"></div>
+    ${M.slice().sort((a, b) => b.g - a.g).map(m => `<div class="row sm" style="margin-top:10px"><i class="pt" style="background:${m.cor}"></i><span class="sp">${m.nome}</span><span class="mut">${plural(m.dias, 'dia', 'dias')}</span><b>${pct(m.g, tot)}%</b></div>`).join('')}`
+    : '<div class="sm mut">Marque as refeições do plano, com proteína, carboidrato e gordura, pra ver o gráfico.</div>'}</div>` + (T('Treinos').length ? `<div class="lbl">Treinos</div>${anaTreinos()}` : '');
+}
+function anaEvo(dias) {
+  const ps = projetosVivos();
+  if (!ps.length) return vazio('Crie projetos ou metas em Evolução pra ver as análises.');
+  const its = T('Projetos_Itens').filter(i => ps.some(p => p.id === i.projeto_id)), f = its.filter(i => B(i.feito)).length;
+  const no = new Set(dias);
+  const L = ps.map(p => {
+    const d = new Set(T('Projetos_Checks').filter(c => c.projeto_id === p.id && B(c.feito) && no.has(String(c.data))).map(c => String(c.data)));
+    dias.forEach(x => { if (cfg('mex|' + x + '|' + p.id)) d.add(x); });
+    return { p, n: d.size };
+  }).filter(x => x.n).sort((a, b) => b.n - a.n);
+  return rosca(pct(f, its.length), `${f} de ${plural(its.length, 'etapa', 'etapas')} no total`) + `<div class="lbl">Em que você mais mexeu</div><div class="card">${L.length ? L.map(x => linhaBarra(`${e(x.p.emoji || '')} ${e(x.p.nome)}`, x.n, dias.length, x.p.cor || corDe(x.p.id), plural(x.n, 'dia', 'dias'))).join('') : '<div class="sm mut">Nada registrado nesse período.</div>'}</div>` + `<div class="lbl">Andamento</div>${anaMetas()}`;
+}
+function anaImprevistos(dias) {
+  const no = new Set(dias), datas = new Set(), cats = {};
+  T('Config').forEach(r => { const [k, d] = String(r.chave).split('|'); if (k !== 'imp' || !no.has(d)) return; const v = lerJson(r.valor, null); if (!v) return; datas.add(d); const n = v.t + ' · ' + v.c; (cats[n] = cats[n] || new Set()).add(d); });
+  return `<div class="lbl">Imprevistos</div><div class="card"><b>${plural(datas.size, 'dia', 'dias')} com imprevisto</b>${Object.entries(cats).sort((a, b) => b[1].size - a[1].size).map(([n, d]) => `<div class="row sm" style="margin-top:8px"><span class="sp">${e(n)}</span><span class="mut">${plural(d.size, 'dia', 'dias')}</span></div>`).join('')}</div>`;
+}
 function vAnalises(aba) {
-  aba = ['hab', 'fin', 'treino', 'metas'].includes(aba) ? aba : (ST.anaAba || 'hab'); ST.anaAba = aba;
-  const tabs = `<div class="tabs">${[['hab', 'Hábitos'], ['fin', 'Finanças'], ['treino', 'Treinos'], ['metas', 'Metas']].map(([id, n]) => `<a href="#/analises/${id}" class="${aba === id ? 'on' : ''}">${n}</a>`).join('')}</div>`;
-  const corpo = { hab: anaHabitos, fin: anaFinancas, treino: anaTreinos, metas: anaMetas }[aba]();
-  return topo('Análises') + tabs + corpo + '<div style="height:16px"></div>';
+  aba = ['hab', 'saude', 'evo', 'fin'].includes(aba) ? aba : (ST.anaAba || 'hab'); ST.anaAba = aba;
+  const per = ST.anaPer || 'mes', dias = diasDoPeriodo(per);
+  const tabs = `<div class="tabs">${[['hab', 'Hábitos'], ['saude', 'Saúde'], ['evo', 'Evolução'], ['fin', 'Finanças']].map(([id, n]) => `<a href="#/analises/${id}" class="${aba === id ? 'on' : ''}">${n}</a>`).join('')}</div>`;
+  const chips = aba === 'fin' ? '' : `<div class="pers">${PERIODOS.map(([id, n]) => `<button class="chip ${per === id ? 'on' : ''}" data-act="anaPer" data-v="${id}">${n}</button>`).join('')}</div>`;
+  const corpo = aba === 'fin' ? anaFinancas() : { hab: anaHab, saude: anaSaude, evo: anaEvo }[aba](dias) + anaImprevistos(dias);
+  return topo('Análises') + tabs + chips + corpo + '<div style="height:16px"></div>';
 }
 
 /* ---------- roteador ---------- */
@@ -1529,7 +2120,7 @@ function render() {
   app.innerHTML = v(a ? decodeURIComponent(a) : a, b);
   const nav = document.querySelector('body > nav.bn'); const html = navBar(VIEWS[r] ? location.hash.replace(/^#\/?/, '') : 'inicio');
   if (nav) nav.outerHTML = html; else document.body.insertAdjacentHTML('beforeend', html);
-  hidratar(); statusSync();
+  pintaDieta(); hidratar(); statusSync(); ajustaRosca();
 }
 /* ---------- início ---------- */
 (function iniciar() {
