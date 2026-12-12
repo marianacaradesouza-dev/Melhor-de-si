@@ -251,6 +251,22 @@ function aplicarTema() {
 
 /* ---------- regras ---------- */
 const habitosAtivos = () => T('Habitos').filter(h => B(h.ativo) || h.ativo === '').sort((a, b) => num(a.ordem) - num(b.ordem));
+const lerJson = (v, padrao) => { try { return JSON.parse(v) || padrao; } catch (err) { return padrao; } };
+const macro = id => lerJson(id ? cfg('macro|' + id) : '', {});
+const mexeu = pid => { if (pid) { const k = 'mex|' + today() + '|' + pid; if (!cfg(k)) setCfg(k, '1'); } };
+const imprevisto = (hid, ds) => lerJson(cfg('imp|' + ds + '|' + hid), null);
+const CATS = { Profissional: ['Hora extra', 'Demanda urgente', 'Reunião fora de hora', 'Saúde', 'Outro'], Pessoal: ['Saúde', 'Família', 'Pandora', 'Faculdade', 'Transporte', 'Cansaço', 'Outro'] };
+const catsDe = tipo => CATS[tipo].concat(lerJson(cfg('imp_cats'), {})[tipo] || []);
+function folhaImprevisto(hid, ds, tipo, cat, criando) {
+  const h = T('Habitos').find(x => x.id === hid) || {};
+  const chip = (act, v, on) => `<button type="button" class="chip big-chip ${on ? 'on' : ''}" data-act="${act}" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}" data-v="${e(v)}">${e(v)}</button>`;
+  folha(`<h2>Imprevisto</h2><p class="mut sm" style="margin:0">${e(h.nome || '')} · ${dm(ds)}</p>
+  <div class="grid2" style="margin:14px 0">${Object.keys(CATS).map(t => chip('impTipo', t, t === tipo)).join('')}</div>
+  <div class="chips">${catsDe(tipo).map(c => chip('impCat', c, c === cat)).join('')}<button type="button" class="chip big-chip" data-act="impNova" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}" aria-label="Criar categoria">+</button></div>
+  ${criando ? `<form onsubmit="return false" class="row" style="margin-top:12px"><input name="cat" placeholder="Nova categoria" maxlength="30"><button class="btn sm" data-act="impCriar" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}">Criar</button></form>` : ''}
+  <div style="height:16px"></div><button class="btn full" data-act="impSalvar" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}" data-v="${e(cat)}">Registrar imprevisto</button>
+  ${imprevisto(hid, ds) ? `<div style="height:8px"></div><button class="btn danger full" data-act="impTirar" data-id="${e(hid)}" data-d="${ds}">Tirar imprevisto</button>` : ''}`);
+}
 function doDia(h, ds) {
   if ((h.frequencia || 'todo_dia') === 'semana') return String(h.dias_semana || '').split(',').map(s => s.trim()).includes(DOW[parse(ds).getDay()]);
   return true;
@@ -406,7 +422,8 @@ function cardHabito(h, ds) {
     <a class="row sp" href="#/habito/${e(h.id)}" style="min-width:0"><div class="ic">${e(h.emoji || '✨')}</div>
     <div style="min-width:0"><div class="nm">${e(h.nome)}</div><div class="st">${txt}</div>
     <div class="dots">${dias.map(d => `<i class="${feito(h.id, d) ? 'f' : ''} ${doDia(h, d) ? '' : 'x'} ${d === ds ? 't' : ''}"></i>`).join('')}</div></div></a>
-    <button class="ck ${ok ? 'on' : ''}" data-act="hab" data-id="${e(h.id)}" data-d="${ds}" aria-label="Marcar">✓</button></div>`;
+    <div class="hacts"><button class="ck mini ${ok ? 'on' : ''}" data-act="hab" data-id="${e(h.id)}" data-d="${ds}" aria-label="Marcar"><i>✓</i></button>
+    <button class="impb ${imprevisto(h.id, ds) ? 'on' : ''}" data-act="impAbrir" data-id="${e(h.id)}" data-d="${ds}" aria-label="Registrar imprevisto"><i>!</i><span>imprevisto</span></button></div></div>`;
 }
 function calendario(mes, classe, act, id) {
   const [y, m] = mes.split('-').map(Number);
@@ -1011,8 +1028,8 @@ function abrirMenu() {
   const nome = pf('nome') || 'Seu nome', foto = pf('foto_url');
   const it = (h, i, t, s) => `<a class="it" href="#/${h}"><span>${i}</span><div>${t}${s ? `<small>${s}</small>` : ''}</div></a>`;
   camada(`<div class="drawer"><div class="me"><div class="avatar">${foto ? `<img data-img="${e(foto)}" alt="">` : e(nome[0])}</div><div><b>${e(nome)}</b><div class="xs mut">${e(pf('missao') || 'Sua frase ou missão')}</div></div></div>
-  ${it('perfil', '👤', 'Perfil', 'Nome, foto, missão e dados da dieta')}${it('config', '⚙️', 'Configurações', 'Fundo, cores, frases, avisos')}${it('evolucao', '🌱', 'Evolução', 'Projetos, metas e hábitos')}
-  ${it('financas', '💸', 'Finanças', 'Gastos, cartões e caixinhas')}${it('analises', '📊', 'Análises', 'Hábitos, finanças, treinos e metas')}${it('widgets', '🧩', 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', '💾', 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', '❓', 'Ajuda', 'Como usar cada coisa')}
+  ${it('perfil', ATALHOS.perfil[1], 'Perfil', 'Nome, foto, missão e dados da dieta')}${it('config', svgP('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4'), 'Configurações', 'Fundo, cores, frases, avisos')}${it('evolucao', ATALHOS.evolucao[1], 'Evolução', 'Projetos, metas e hábitos')}
+  ${it('financas', ATALHOS.financas[1], 'Finanças', 'Gastos, cartões e caixinhas')}${it('analises', ATALHOS.analises[1], 'Análises', 'Hábitos, saúde, evolução e finanças')}${it('widgets', ATALHOS.widgets[1], 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', svgP('M12 4v11M7 10l5 5 5-5M5 20h14'), 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', svgP('M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.7M12 17.5v.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0'), 'Ajuda', 'Como usar cada coisa')}
   <div class="xs mut" style="margin-top:20px;padding:0 6px">Melhor de Si · seus dados ficam no seu Drive</div></div>`, '.drawer');
 }
 function camada(html, sel) {
@@ -1102,6 +1119,7 @@ function folhaRefeicao(r) {
   r = r || {};
   folha(`<h2>${r.id ? 'Editar refeição' : 'Nova refeição no plano'}</h2><form onsubmit="return false">
   <div class="grid2"><div><label class="f">Horário</label><input type="time" name="horario" value="${e(r.horario || '')}"></div><div><label class="f">Proteína (g)</label><input name="proteina_g" inputmode="numeric" value="${e(r.proteina_g || '')}"></div></div>
+  <div class="grid2"><div><label class="f">Carboidrato (g)</label><input name="carbo_g" inputmode="numeric" value="${e(macro(r.id).c || '')}"></div><div><label class="f">Gordura (g)</label><input name="gordura_g" inputmode="numeric" value="${e(macro(r.id).g || '')}"></div></div>
   <label class="f">Nome</label><input name="nome" value="${e(r.nome || '')}" required>
   <label class="f">O que comer</label><textarea name="descricao">${e(r.descricao || '')}</textarea>
   <div style="height:16px"></div><button class="btn full" data-act="salvarRefeicao" data-id="${e(r.id || '')}">Salvar</button>
@@ -1110,6 +1128,18 @@ function folhaRefeicao(r) {
 
 /* ---------- ações ---------- */
 const ACT = {
+  impAbrir: d => { const i = imprevisto(d.id, d.d) || {}; folhaImprevisto(d.id, d.d, i.t || 'Profissional', i.c || ''); },
+  impTipo: d => folhaImprevisto(d.id, d.d, d.v, ''),
+  impCat: d => folhaImprevisto(d.id, d.d, d.tipo, d.v),
+  impNova: d => folhaImprevisto(d.id, d.d, d.tipo, '', true),
+  impCriar: d => {
+    const nome = formDados().cat.trim(); if (!nome) return toast('Dá um nome pra categoria');
+    if (!catsDe(d.tipo).includes(nome)) { const x = lerJson(cfg('imp_cats'), {}); x[d.tipo] = (x[d.tipo] || []).concat(nome); setCfg('imp_cats', JSON.stringify(x)); }
+    folhaImprevisto(d.id, d.d, d.tipo, nome);
+  },
+  impSalvar: d => { if (!d.v) return toast('Escolhe uma categoria'); setCfg('imp|' + d.d + '|' + d.id, JSON.stringify({ t: d.tipo, c: d.v })); fecharTudo(); render(); toast('Imprevisto registrado'); },
+  impTirar: d => { apaga('Config', { chave: 'imp|' + d.d + '|' + d.id }); fecharTudo(); render(); },
+  anaPer: d => { ST.anaPer = d.v; render(); },
   menu: abrirMenu,
   fechar: fecharTudo,
   voltar: () => { if (history.length > 1) history.back(); else location.hash = '#/inicio'; },
@@ -1209,7 +1239,9 @@ const ACT = {
   salvarRefeicao: d => {
     const f = formDados(); if (!f.nome.trim()) return;
     const base = d.id ? T('Refeicoes_Plano').find(r => r.id === d.id) : { id: uid('r'), ativo: true, ordem: T('Refeicoes_Plano').length + 1 };
-    put('Refeicoes_Plano', Object.assign({}, base, { horario: f.horario, nome: f.nome.trim(), descricao: f.descricao, proteina_g: num(f.proteina_g) || '' })); fecharTudo(); render();
+    put('Refeicoes_Plano', Object.assign({}, base, { horario: f.horario, nome: f.nome.trim(), descricao: f.descricao, proteina_g: num(f.proteina_g) || '' }));
+    if (num(f.carbo_g) || num(f.gordura_g) || macro(base.id).c || macro(base.id).g) setCfg('macro|' + base.id, JSON.stringify({ c: num(f.carbo_g), g: num(f.gordura_g) }));
+    fecharTudo(); render();
   },
   tirarRefeicao: d => { const r = T('Refeicoes_Plano').find(x => x.id === d.id); put('Refeicoes_Plano', Object.assign({}, r, { ativo: false })); fecharTudo(); render(); },
 
@@ -1362,7 +1394,7 @@ const ACT = {
 
 /* ---------- campos que salvam sozinhos ---------- */
 const ON = {
-  campo: (d, el) => { const r = acha(d.t, d.k); if (r) put(d.t, Object.assign({}, r, { [d.f]: el.value })); },
+  campo: (d, el) => { if (d.t === 'Projetos') mexeu(d.k); const r = acha(d.t, d.k); if (r) put(d.t, Object.assign({}, r, { [d.f]: el.value })); },
   campoNum: (d, el) => { const r = acha(d.t, d.k); if (r) put(d.t, Object.assign({}, r, { [d.f]: el.value.trim() === '' ? '' : num(el.value) })); },
   campoBool: (d, el) => { const r = acha(d.t, d.k); if (r) put(d.t, Object.assign({}, r, { [d.f]: el.checked })); },
   cfg: (d, el) => setCfg(d.f, el.value.trim()),
@@ -1398,6 +1430,9 @@ document.addEventListener('click', ev => {
   if (!el) return;
   const fn = ACT[el.dataset.act]; if (!fn) return;
   ev.preventDefault();
+  const a = el.dataset.act, id = el.dataset.id;
+  if (a === 'projCheck' || a === 'projStatus') mexeu(id);
+  else if (a === 'itemFeito' || a === 'editItem') { const it = T('Projetos_Itens').find(x => x.id === id); if (it && a === 'itemFeito') mexeu(it.projeto_id); }
   fn(el.dataset, el, ev);
 });
 document.addEventListener('change', ev => { const el = ev.target.closest('[data-on]'); if (el && ON[el.dataset.on]) ON[el.dataset.on](el.dataset, el, ev); });
@@ -1423,31 +1458,6 @@ function linhaBarra(nome, v, tot, cor, dir) {
 }
 const brl0 = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const numero = (v, rot, sub) => `<div class="kpi"><b>${v}</b><span>${rot}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
-function anaHabitos() {
-  const hs = habitosAtivos(), hoje = today();
-  if (!hs.length) return vazio('Crie hábitos em Evolução pra ver as análises.');
-  const taxa = (h, dias) => { let p = 0, f = 0; for (let i = 0; i < dias; i++) { const d = addDays(hoje, -i); if (doDia(h, d)) { p++; if (feito(h.id, d)) f++; } } return [f, p]; };
-  let f30 = 0, p30 = 0; hs.forEach(h => { const [a, b] = taxa(h, 30); f30 += a; p30 += b; });
-  let f7 = 0, p7 = 0; hs.forEach(h => { const [a, b] = taxa(h, 7); f7 += a; p7 += b; });
-  // semanas (8), segunda a domingo
-  const seg = addDays(hoje, -((parse(hoje).getDay() + 6) % 7));
-  const sem = [...Array(8)].map((_, i) => {
-    const ini = addDays(seg, -7 * (7 - i)); let f = 0, p = 0;
-    for (let k = 0; k < 7; k++) { const d = addDays(ini, k); if (d > hoje) break; hs.forEach(h => { if (doDia(h, d)) { p++; if (feito(h.id, d)) f++; } }); }
-    return [dm(ini), pct(f, p), null, pct(f, p) + '%'];
-  });
-  const dw = DOW.map(() => [0, 0]);
-  for (let i = 0; i < 56; i++) { const d = addDays(hoje, -i), w = parse(d).getDay(); hs.forEach(h => { if (doDia(h, d)) { dw[w][1]++; if (feito(h.id, d)) dw[w][0]++; } }); }
-  const dws = dw.map((x, i) => [i, pct(x[0], x[1]), x[1]]).filter(x => x[2]);
-  const forte = dws.length ? dws.reduce((a, b) => b[1] > a[1] ? b : a) : null, fraco = dws.length ? dws.reduce((a, b) => b[1] < a[1] ? b : a) : null;
-  const ordem = [1, 2, 3, 4, 5, 6, 0];
-  return `<div class="kpis">${numero(pct(f7, p7) + '%', 'últimos 7 dias')}${numero(pct(f30, p30) + '%', 'últimos 30 dias')}${numero(Math.max(0, ...hs.map(sequencia)), 'maior sequência atual')}</div>
-  <div class="lbl">Semana a semana</div><div class="card">${barras(sem)}</div>
-  <div class="lbl">Dia da semana</div><div class="card">${barras(ordem.map(i => [DOW[i], pct(dw[i][0], dw[i][1]), null, dw[i][1] ? pct(dw[i][0], dw[i][1]) + '%' : '–']))}
-  ${forte && fraco && forte[0] !== fraco[0] ? `<p class="sm" style="margin:12px 0 0">💪 Dia mais forte: <b>${DOWL[DOW[forte[0]]]}</b> · 😮‍💨 mais fraco: <b>${DOWL[DOW[fraco[0]]]}</b></p>` : ''}</div>
-  <div class="lbl">Cada hábito · 30 dias</div><div class="card">${hs.map(h => { const [a, b] = taxa(h, 30), c = h.cor || corDe(h.id), s = sequencia(h), m = melhorSeq(h);
-    return linhaBarra(`${e(h.emoji || '')} ${e(h.nome)}<span class="xs mut"> · ${s} seguidos · recorde ${m}</span>`, a, b, c, pct(a, b) + '%'); }).join('')}</div>`;
-}
 function anaFinancas() {
   const L = lancs(), mesAt = today().slice(0, 7);
   if (!L.length) return vazio('Lance gastos em Finanças pra ver as análises.');
@@ -1506,11 +1516,84 @@ function anaMetas() {
   <div class="lbl">Andamento</div><div class="card">${L.filter(x => !parados.includes(x)).map(card).join('') || '<div class="sm mut">Nada andando agora.</div>'}</div>
   ${parados.length ? `<div class="lbl">Parados</div><div class="card">${parados.map(card).join('')}<p class="xs mut" style="margin:10px 0 0">Pausados, ou desafios sem check há mais de uma semana.</p></div>` : ''}`;
 }
+const PERIODOS = [['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês'], ['tri', 'Trimestre'], ['sem', 'Semestre'], ['ano', 'Ano']];
+function diasDoPeriodo(p) {
+  const hoje = today(), d = parse(hoje), y = d.getFullYear(), m = d.getMonth();
+  let ini = hoje;
+  if (p === 'semana') ini = addDays(hoje, -((d.getDay() + 6) % 7));
+  if (p === 'mes') ini = ymd(new Date(y, m, 1));
+  if (p === 'tri') ini = ymd(new Date(y, m - m % 3, 1));
+  if (p === 'sem') ini = ymd(new Date(y, m < 6 ? 0 : 6, 1));
+  if (p === 'ano') ini = ymd(new Date(y, 0, 1));
+  const out = []; for (let x = ini; x <= hoje; x = addDays(x, 1)) out.push(x);
+  return out;
+}
+const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+const rosca = (p, sub) => `<div class="card anel-card"><div class="anel" style="background:conic-gradient(var(--pri) 0 ${p}%,rgba(255,255,255,.07) ${p}% 100%)"><div><b>${p}%</b><span>cumprido</span></div></div><div class="sm mut">${sub}</div></div>`;
+function anaHab(dias) {
+  const hs = habitosAtivos();
+  if (!hs.length) return vazio('Crie hábitos em Evolução pra ver as análises.');
+  const reg = T('Habitos_Registro');
+  const linhas = hs.map(h => {
+    const datas = reg.filter(r => r.habito_id === h.id && B(r.feito)).map(r => String(r.data)).sort();
+    let ini = String(h.criado_em || '').slice(0, 10) || datas[0] || today(); if (datas[0] && datas[0] < ini) ini = datas[0];
+    let plan = 0, fz = 0, imp = 0;
+    dias.forEach(d => { if (d < ini) return; const ok = feito(h.id, d); if (!doDia(h, d) && !ok) return; plan++; if (ok) fz++; else if (imprevisto(h.id, d)) imp++; });
+    return { h, plan, fz, imp };
+  }).sort((a, b) => b.fz - a.fz);
+  const plan = linhas.reduce((t, x) => t + x.plan, 0), fz = linhas.reduce((t, x) => t + x.fz, 0);
+  return rosca(pct(fz, plan), `${fz} de ${plural(plan, 'marcação', 'marcações')}`) + `<div class="lbl">Mais praticados</div><div class="card">${linhas.map(x => {
+    const p = pct(x.fz, x.plan), q = Math.min(100 - p, pct(x.imp, x.plan));
+    return `<div class="hb"><div class="row"><span class="sp">${e(x.h.emoji || '')} ${e(x.h.nome)}</span><b class="sm">${plural(x.fz, 'dia', 'dias')}</b></div>
+    <div class="stk"><i style="width:${p}%;background:${e(x.h.cor || corDe(x.h.id))}"></i><i style="width:${q}%;background:#8E8A86"></i></div>
+    <div class="xs mut" style="margin-top:6px">${p}% feito · ${q}% imprevisto</div></div>`; }).join('')}</div>`;
+}
+function anaSaude(dias) {
+  const TR = T('Treino_Registro'), RR = T('Refeicoes_Registro');
+  const plano = T('Refeicoes_Plano').filter(r => B(r.ativo) || r.ativo === '');
+  const treinou = new Set(TR.map(r => String(r.data)));
+  const comeu = RR.filter(r => B(r.feito) && !B(r.fora_do_plano) && r.refeicao_id !== 'agua');
+  const iniT = [...treinou].sort()[0] || today(), iniR = comeu.map(r => String(r.data)).sort()[0] || today();
+  const ids = new Set(plano.map(r => r.id)), no = new Set(dias);
+  let plan = 0, fz = 0;
+  dias.forEach(d => {
+    if (d >= iniT && treinoDoDia(d)) { plan++; if (treinou.has(d)) fz++; }
+    if (d >= iniR) { plan += plano.length; fz += comeu.filter(r => String(r.data) === d && ids.has(r.refeicao_id)).length; }
+  });
+  const M = [['Proteína', '#FF4D5E', r => num((T('Refeicoes_Plano').find(x => x.id === r.refeicao_id) || {}).proteina_g)], ['Carboidrato', '#FFB703', r => num(macro(r.refeicao_id).c)], ['Gordura', '#3A86FF', r => num(macro(r.refeicao_id).g)]].map(([nome, cor, g]) => {
+    const rs = comeu.filter(r => no.has(String(r.data)) && g(r) > 0);
+    return { nome, cor, g: rs.reduce((t, r) => t + g(r), 0), dias: new Set(rs.map(r => String(r.data))).size };
+  });
+  const tot = M.reduce((t, m) => t + m.g, 0);
+  let ang = 0; const fatias = M.map(m => { const a = ang; ang += tot ? m.g / tot * 100 : 0; return `${m.cor} ${a}% ${ang}%`; }).join(',');
+  return rosca(pct(fz, plan), `${fz} de ${plan} entre treinos e refeições`) + `<div class="lbl">O que você mais consome</div><div class="card">${tot ? `<div class="pizza" style="background:conic-gradient(${fatias})"></div>
+    ${M.slice().sort((a, b) => b.g - a.g).map(m => `<div class="row sm" style="margin-top:10px"><i class="pt" style="background:${m.cor}"></i><span class="sp">${m.nome}</span><span class="mut">${plural(m.dias, 'dia', 'dias')}</span><b>${pct(m.g, tot)}%</b></div>`).join('')}`
+    : '<div class="sm mut">Marque as refeições do plano, com proteína, carboidrato e gordura, pra ver o gráfico.</div>'}</div>` + (T('Treinos').length ? `<div class="lbl">Treinos</div>${anaTreinos()}` : '');
+}
+function anaEvo(dias) {
+  const ps = projetosVivos();
+  if (!ps.length) return vazio('Crie projetos ou metas em Evolução pra ver as análises.');
+  const its = T('Projetos_Itens').filter(i => ps.some(p => p.id === i.projeto_id)), f = its.filter(i => B(i.feito)).length;
+  const no = new Set(dias);
+  const L = ps.map(p => {
+    const d = new Set(T('Projetos_Checks').filter(c => c.projeto_id === p.id && B(c.feito) && no.has(String(c.data))).map(c => String(c.data)));
+    dias.forEach(x => { if (cfg('mex|' + x + '|' + p.id)) d.add(x); });
+    return { p, n: d.size };
+  }).filter(x => x.n).sort((a, b) => b.n - a.n);
+  return rosca(pct(f, its.length), `${f} de ${plural(its.length, 'etapa', 'etapas')} no total`) + `<div class="lbl">Em que você mais mexeu</div><div class="card">${L.length ? L.map(x => linhaBarra(`${e(x.p.emoji || '')} ${e(x.p.nome)}`, x.n, dias.length, x.p.cor || corDe(x.p.id), plural(x.n, 'dia', 'dias'))).join('') : '<div class="sm mut">Nada registrado nesse período.</div>'}</div>` + `<div class="lbl">Andamento</div>${anaMetas()}`;
+}
+function anaImprevistos(dias) {
+  const no = new Set(dias), datas = new Set(), cats = {};
+  T('Config').forEach(r => { const [k, d] = String(r.chave).split('|'); if (k !== 'imp' || !no.has(d)) return; const v = lerJson(r.valor, null); if (!v) return; datas.add(d); const n = v.t + ' · ' + v.c; (cats[n] = cats[n] || new Set()).add(d); });
+  return `<div class="lbl">Imprevistos</div><div class="card"><b>${plural(datas.size, 'dia', 'dias')} com imprevisto</b>${Object.entries(cats).sort((a, b) => b[1].size - a[1].size).map(([n, d]) => `<div class="row sm" style="margin-top:8px"><span class="sp">${e(n)}</span><span class="mut">${plural(d.size, 'dia', 'dias')}</span></div>`).join('')}</div>`;
+}
 function vAnalises(aba) {
-  aba = ['hab', 'fin', 'treino', 'metas'].includes(aba) ? aba : (ST.anaAba || 'hab'); ST.anaAba = aba;
-  const tabs = `<div class="tabs">${[['hab', 'Hábitos'], ['fin', 'Finanças'], ['treino', 'Treinos'], ['metas', 'Metas']].map(([id, n]) => `<a href="#/analises/${id}" class="${aba === id ? 'on' : ''}">${n}</a>`).join('')}</div>`;
-  const corpo = { hab: anaHabitos, fin: anaFinancas, treino: anaTreinos, metas: anaMetas }[aba]();
-  return topo('Análises') + tabs + corpo + '<div style="height:16px"></div>';
+  aba = ['hab', 'saude', 'evo', 'fin'].includes(aba) ? aba : (ST.anaAba || 'hab'); ST.anaAba = aba;
+  const per = ST.anaPer || 'mes', dias = diasDoPeriodo(per);
+  const tabs = `<div class="tabs">${[['hab', 'Hábitos'], ['saude', 'Saúde'], ['evo', 'Evolução'], ['fin', 'Finanças']].map(([id, n]) => `<a href="#/analises/${id}" class="${aba === id ? 'on' : ''}">${n}</a>`).join('')}</div>`;
+  const chips = aba === 'fin' ? '' : `<div class="pers">${PERIODOS.map(([id, n]) => `<button class="chip ${per === id ? 'on' : ''}" data-act="anaPer" data-v="${id}">${n}</button>`).join('')}</div>`;
+  const corpo = aba === 'fin' ? anaFinancas() : { hab: anaHab, saude: anaSaude, evo: anaEvo }[aba](dias) + anaImprevistos(dias);
+  return topo('Análises') + tabs + chips + corpo + '<div style="height:16px"></div>';
 }
 
 /* ---------- roteador ---------- */
