@@ -983,7 +983,7 @@ function seletor(w, tipo, id) {
   return `<select data-on="cfgR" data-f="w_${w}">${ops.map(([v, t]) => `<option value="${e(v)}" ${v === id ? 'selected' : ''}>${e(t)}</option>`).join('')}</select>`;
 }
 const APK_URL = 'https://github.com/marianacaradesouza-dev/Melhor-de-si-widgets/releases/latest/download/MelhorDeSi-Widgets.apk';
-const NATIVOS = ['frase', 'gastos', 'sonho', 'habitos', 'seq', 'contagem', 'treino'];
+const NATIVOS = ['frase', 'gastos', 'sonho', 'habitos', 'seq', 'contagem', 'treino', 'conta', 'agua', 'projeto'];
 function vWidgets() {
   const c = conn(), base = location.origin + location.pathname;
   const link = (w, id) => `${base}?w=${w}${id ? '&id=' + encodeURIComponent(id) : ''}#u=${encodeURIComponent(c.url || '')}&k=${encodeURIComponent(c.k || '')}`;
