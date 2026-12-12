@@ -337,8 +337,8 @@ const subsExtras = () => lerJson(cfg('subcats'), {});
 const subsDe = cat => ((CAT_PADRAO.find(c => c[0] === cat) || [0, 0, []])[2]).concat(subsExtras()[cat] || []);
 function subDe(l) {
   const s = cfg('sub|' + l.id);
-  if (s === '-') return '';
-  return s || (l.recorrente_id ? cfg('sub|' + l.recorrente_id) : '') || '';
+  const v = s || (l.recorrente_id ? cfg('sub|' + l.recorrente_id) : '') || '';
+  return v === '-' ? '' : v;
 }
 function setSub(id, sub, herdada) { if (sub || herdada || cfg('sub|' + id)) setCfg('sub|' + id, sub || '-'); }
 const catsDoTipo = tipo => T('Fin_Categorias').filter(c => (c.tipo || 'saida') === tipo).sort((a, b) => num(a.ordem) - num(b.ordem));
@@ -367,6 +367,28 @@ function migrarCategorias() {
     apaga('Fin_Categorias', c);
   });
   setCfg('cats_v', '2');
+}
+
+function gravarEdicao(id) {
+  const l = achaLanc(id), f = formDados(), valor = num(f.valor);
+  if (!valor) { toast('Coloca o valor'); return false; }
+  if (!f.data) { toast('Coloca a data'); return false; }
+  const novos = { valor, descricao: f.descricao.trim() || f.sub || f.categoria, categoria: f.categoria, cartao: f.cartao };
+  const mudou = f.data !== String(l.data).slice(0, 10) || valor !== num(l.valor) || ['descricao', 'categoria', 'cartao'].some(k => novos[k] !== (l[k] || ''));
+  const mudouSub = f.sub !== subDe(l);
+  const r = f.escopo === 'todos' && T('Fin_Recorrentes').find(x => x.id === l.recorrente_id);
+  const subFixa = r ? cfg('sub|' + r.id) : '';
+  if (mudou) put('Fin_Lancamentos', Object.assign({}, l, novos, { data: f.data }));
+  if (mudouSub) setSub(l.id, f.sub, l.recorrente_id && cfg('sub|' + l.recorrente_id));
+  if (r) {
+    const irmaos = T('Fin_Lancamentos').filter(x => x.recorrente_id === r.id && x.id !== l.id);
+    // os meses anteriores ficam como estavam
+    if (subFixa) irmaos.filter(x => String(x.data) <= String(l.data) && !cfg('sub|' + x.id)).forEach(x => setCfg('sub|' + x.id, subFixa));
+    put('Fin_Recorrentes', Object.assign({}, r, novos));
+    setSub(r.id, f.sub);
+    irmaos.filter(x => String(x.data) > String(l.data) && !pago(x.id) && !B(x.cancelado)).forEach(x => { put('Fin_Lancamentos', Object.assign({}, x, novos)); setSub(x.id, f.sub, subFixa); });
+  }
+  return true;
 }
 
 /* escolha de categoria › subcategoria dentro da folha aberta */
@@ -399,12 +421,6 @@ const catRotulo = (cat, sub) => cat
   : '<span class="sp mut">Escolher categoria</span><span class="mut">›</span>';
 function catEscolhida(sub) {
   const cat = CP.cat;
-  if (CP.lanc) {
-    const l = achaLanc(CP.lanc);
-    put('Fin_Lancamentos', Object.assign({}, l, { categoria: cat }));
-    setSub(l.id, sub, l.recorrente_id && cfg('sub|' + l.recorrente_id));
-    fecharTudo(); render(); return toast('Categoria trocada');
-  }
   $('.sheet [name=categoria]').value = cat; $('.sheet [name=sub]').value = sub;
   $('.sheet .catsel').innerHTML = catRotulo(cat, sub);
   catFechar();
@@ -804,7 +820,7 @@ function proximasContas() {
   const de = addDays(today(), 1), ate = addDays(today(), 30), out = [];
   T('Fin_Recorrentes').filter(r => B(r.ativo)).forEach(r => ocorrencias(r, de, ate).forEach(d => {
     const id = 'r_' + r.id + '_' + d, l = acha('Fin_Lancamentos', id);
-    if (!pago(id) && !(l && B(l.cancelado))) out.push({ data: d, descricao: r.descricao, valor: num(r.valor), categoria: r.categoria, tipo: r.movimento || 'saida', tag: 'fixa · ' + (r.frequencia || 'mensal') });
+    const v = l || r; if (!pago(id) && !(l && B(l.cancelado))) out.push({ data: l ? l.data : d, descricao: v.descricao, valor: num(v.valor), categoria: v.categoria, tipo: r.movimento || 'saida', tag: 'fixa · ' + (r.frequencia || 'mensal') });
   }));
   lancs().filter(l => l.data >= de && l.data <= ate && l.parcela && !pago(l.id)).forEach(l => out.push({ data: l.data, descricao: l.descricao, valor: num(l.valor), categoria: l.categoria, tipo: l.tipo, tag: `parcela ${l.parcela}/${l.parcelas_total}` }));
   return out.sort((a, b) => a.data.localeCompare(b.data)).slice(0, 8);
@@ -1453,22 +1469,28 @@ const ACT = {
   },
   verLanc: d => {
     const l = achaLanc(d.id);
-    folha(`<h2>${e(l.descricao)}</h2><p class="mut">${brl(l.valor)} · ${dm(l.data)}/${String(l.data).slice(2, 4)} · ${e(l.categoria)}${l.cartao ? ' · ' + e(l.cartao) : ''}</p>
-    <label class="f">Categoria</label><button type="button" class="catsel" data-act="catAbrir" data-l="${e(l.id)}">${catRotulo(l.categoria, subDe(l))}</button>
-    <label class="f">Banco</label>${picks('cartao', bancos(), l.cartao || '', `data-l="${e(l.id)}"`)}
-    <form onsubmit="return false"></form><div style="height:16px"></div>
-    <button class="btn full" data-act="pagar" data-id="${e(l.id)}">${pago(l.id) ? 'Desmarcar ' + (l.tipo === 'entrada' ? 'recebido' : 'pago') : 'Marcar como ' + (l.tipo === 'entrada' ? 'recebido' : 'pago')}</button><div style="height:8px"></div>
+    const fixa = l.recorrente_id && T('Fin_Recorrentes').find(x => x.id === l.recorrente_id);
+    const verbo = l.tipo === 'entrada' ? 'recebido' : 'pago';
+    folha(`<h2>Editar lançamento</h2><form onsubmit="return false">
+    <div class="grid2"><div><label class="f">Valor (R$)</label><input name="valor" inputmode="decimal" value="${e(num(l.valor).toFixed(2).replace('.', ','))}"></div><div><label class="f">Data</label><input name="data" type="date" value="${e(String(l.data).slice(0, 10))}"></div></div>
+    <label class="f">Descrição</label><input name="descricao" value="${e(l.descricao || '')}">
+    <label class="f">Categoria</label><input type="hidden" name="categoria" value="${e(l.categoria || '')}"><input type="hidden" name="sub" value="${e(subDe(l))}"><button type="button" class="catsel" data-act="catAbrir" data-l="${e(l.id)}">${catRotulo(l.categoria, subDe(l))}</button>
+    <label class="f">Banco</label>${picks('cartao', bancos(), l.cartao || '')}
+    ${fixa ? `<label class="f">Mudar</label>${picks('escopo', [['um', 'Só este mês'], ['todos', 'Este e os próximos']], 'um')}` : ''}
+    </form><div style="height:16px"></div>
+    <button class="btn full" data-act="salvarEdicao" data-id="${e(l.id)}">Salvar alterações</button><div style="height:8px"></div>
+    <button class="btn ghost full" data-act="pagarEditando" data-id="${e(l.id)}">${pago(l.id) ? 'Desmarcar ' + verbo : 'Marcar como ' + verbo}</button><div style="height:8px"></div>
     <button class="btn danger full" data-act="tirarLanc" data-id="${e(l.id)}">${l.recorrente_id ? 'Cancelar este mês' : 'Excluir lançamento'}</button>
     ${l.grupo_id ? `<div style="height:8px"></div><button class="btn danger full" data-act="tirarGrupo" data-id="${e(l.grupo_id)}">Excluir todas as parcelas</button>` : ''}`);
-    $$('.sheet [data-act=pick]').forEach(b => b.dataset.act = 'trocaBanco');
   },
-  trocaBanco: (d, el) => { const l = achaLanc(el.dataset.l); put('Fin_Lancamentos', Object.assign({}, l, { cartao: d.v })); fecharTudo(); render(); toast('Banco trocado'); },
+  salvarEdicao: d => { if (!gravarEdicao(d.id)) return; fecharTudo(); render(); toast('Lançamento atualizado'); },
+  pagarEditando: d => { if (gravarEdicao(d.id)) ACT.pagar(d); },
   catAbrir: (d, el) => {
     const lanc = el.dataset.l || '';
     const tipo = lanc ? (achaLanc(lanc).tipo === 'entrada' ? 'entrada' : 'saida') : $('.sheet [name=tipo]').value;
-    CP = { tipo, lanc };
+    CP = { tipo };
     const cs = catsDoTipo(tipo);
-    catPainel(!lanc && cs.length === 1 ? cs[0].nome : '');
+    catPainel(cs.length === 1 ? cs[0].nome : '');
   },
   catVer: d => catPainel(d.v),
   catVoltar: () => catPainel(''),

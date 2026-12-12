@@ -268,7 +268,8 @@ body.widget .wd{margin-bottom:0}
 .wbig.contorno{color:#fff;-webkit-text-stroke:5px #000;paint-order:stroke fill;text-shadow:none}
 
 /* pago e rodinhas de repetição */
-.ck.pg{--c:var(--pos);width:30px;height:30px;font-size:15px}
+.ck.pg{--c:var(--pos);width:22px;height:22px;font-size:12px;border-width:1.5px;position:relative}
+.ck.pg::after{content:'';position:absolute;inset:-11px}
 .rec-res{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:6px 0 10px;font-weight:600}
 .rodas{display:flex;gap:10px;text-align:center;font-size:13px}
 .rodas>div{flex:1;min-width:0}
