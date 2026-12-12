@@ -128,11 +128,19 @@ label.f{display:block;font-size:12px;letter-spacing:.06em;text-transform:upperca
 .dsel button.on{background:var(--pri);border-color:var(--pri)}
 
 /* finanças */
-.donut{display:flex;align-items:center;gap:16px}
-.donut svg{width:150px;height:150px;flex:none;transform:rotate(-90deg)}
-.leg{flex:1;font-size:13px}
-.leg div{display:flex;align-items:center;gap:8px;padding:3px 0}
-.leg i{width:10px;height:10px;border-radius:3px;flex:none}
+.rosca{display:block;width:100%;max-width:270px;margin:0 auto}
+.rosca text{text-anchor:middle;fill:var(--mut);pointer-events:none}
+.rosca text.v{fill:var(--tx);font-weight:700;font-family:"Space Grotesk",Inter,system-ui,sans-serif}
+.rosca .fatia{cursor:pointer;transition:stroke-width .2s,opacity .2s}
+.rosca .fatia.on{stroke-width:46}
+.rosca .fatia.off{opacity:.3}
+.leg{position:relative;overflow-y:auto;margin-top:16px;font-size:14px;overscroll-behavior:contain}
+.lg{padding:9px 8px;border-radius:10px;cursor:pointer}
+.lg.on{background:rgba(255,255,255,.07)}
+.lg .val{white-space:nowrap}
+.lg .bar{margin-top:6px}
+.leg-dica{text-align:center;margin-top:8px}
+.wrosca svg{max-width:200px}
 .sum3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sum3>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:11px}
 .sum3 span{font-size:11.5px;color:var(--mut)}

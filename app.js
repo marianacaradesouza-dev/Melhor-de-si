@@ -807,6 +807,56 @@ function abaAlimentacao() {
   <div style="height:16px"></div>`;
 }
 
+/* ---------- rosca das despesas: mês em cima, valor no centro, legendas embaixo ---------- */
+let ROSCA = null;
+const mesTitulo = m => { const n = MESES[+m.slice(5, 7) - 1]; return n[0].toUpperCase() + n.slice(1); };
+const pctCat = (v, tot) => tot ? Math.round(v / tot * 100) : 0;
+function roscaSvg(m, cats, tot, toque) {
+  let acc = 0;
+  const C = 2 * Math.PI * 100;
+  const arcos = cats.map(([c, v]) => {
+    const len = tot ? v / tot * C : 0, vao = cats.length > 1 ? 3 : 0;
+    const s = `<circle class="fatia" ${toque ? `data-act="finCat" data-v="${e(c)}"` : ''} cx="130" cy="130" r="100" fill="none" stroke="${e(corCat(c))}" stroke-width="34" stroke-dasharray="${Math.max(len - vao, 1).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}"/>`;
+    acc += len; return s;
+  }).join('');
+  return `<svg class="rosca" viewBox="0 0 260 260" role="img" aria-label="Despesas de ${mesTitulo(m)}: ${brl(tot)}">
+  ${toque ? '' : '<circle cx="130" cy="130" r="128" fill="#141213"/>'}
+  <g transform="rotate(-90 130 130)"><circle cx="130" cy="130" r="100" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="34"/>${arcos}</g>
+  <g class="meio">${roscaMeio(mesTitulo(m), brl(tot), 'Despesas')}</g></svg>`;
+}
+// texto do meio; nome comprido de categoria quebra em duas linhas
+function roscaMeio(cima, valor, baixo) {
+  let linhas = [cima];
+  if (cima.length > 16 && cima.includes(' ')) {
+    const esp = [...cima.matchAll(/ /g)].map(x => x.index).sort((a, b) => Math.abs(a - cima.length / 2) - Math.abs(b - cima.length / 2))[0];
+    linhas = [cima.slice(0, esp), cima.slice(esp + 1)];
+  }
+  const tit = linhas.map((l, i) => `<text x="130" y="${104 - (linhas.length - 1 - i) * 17}" font-size="${linhas.length > 1 ? 13 : 15}" class="m">${e(l)}</text>`).join('');
+  return `${tit}<text x="130" y="139" font-size="${valor.length > 12 ? 22 : 26}" class="v">${e(valor)}</text><text x="130" y="165" font-size="15" class="m">${e(baixo)}</text>`;
+}
+function roscaHtml(m, cats, tot) {
+  ROSCA = { m, cats, tot };
+  if (!cats.some(([c]) => c === ST.catSel)) ST.catSel = null;
+  return `${roscaSvg(m, cats, tot, true)}
+  <div class="leg">${cats.map(([c, v]) => `<div class="lg" data-act="finCat" data-v="${e(c)}"><div class="row"><span class="sp">${e(c)}</span><span class="val">${brl(v)} <span class="mut">${pctCat(v, tot)}%</span></span></div><div class="bar"><i style="width:${tot ? v / tot * 100 : 0}%;background:${e(corCat(c))}"></i></div></div>`).join('')}</div>
+  ${cats.length > 7 ? '<div class="xs mut leg-dica">arraste pra ver mais</div>' : ''}`;
+}
+function pintaRosca() {
+  const leg = $('.leg'); if (!leg || !ROSCA) return;
+  const { m, cats, tot } = ROSCA, sel = cats.find(([c]) => c === ST.catSel);
+  document.querySelectorAll('.rosca .fatia').forEach(f => { f.classList.toggle('on', !!sel && f.dataset.v === sel[0]); f.classList.toggle('off', !!sel && f.dataset.v !== sel[0]); });
+  leg.querySelectorAll('.lg').forEach(l => l.classList.toggle('on', !!sel && l.dataset.v === sel[0]));
+  $('.rosca .meio').innerHTML = sel ? roscaMeio(sel[0], brl(sel[1]), pctCat(sel[1], tot) + '% do total') : roscaMeio(mesTitulo(m), brl(tot), 'Despesas');
+}
+// mais de 7 categorias: mostra 7 e o resto rola
+function ajustaRosca() {
+  const leg = $('.leg'); if (!leg) return;
+  const l = leg.querySelectorAll('.lg');
+  if (l.length > 7) leg.style.maxHeight = (l[7].offsetTop - l[0].offsetTop) + 'px';
+  leg.scrollTop = ST.legTopo || 0;
+  leg.onscroll = () => { ST.legTopo = leg.scrollTop; };
+  pintaRosca();
+}
 function vFinancas() {
   const m = ST.finMes || today().slice(0, 7);
   const L = lancsDoMes(m).sort((a, b) => String(b.data).localeCompare(String(a.data)));
@@ -816,8 +866,6 @@ function vFinancas() {
   const porCat = {};
   saidas.forEach(l => { const c = l.categoria || 'Outros'; porCat[c] = (porCat[c] || 0) + num(l.valor); });
   const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
-  let acc = 0;
-  const fatias = cats.map(([c, v]) => { const p = sai ? v / sai * 100 : 0; const s = `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${e(corCat(c))}" stroke-width="6" pathLength="100" stroke-dasharray="${p.toFixed(2)} ${(100 - p).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}"/>`; acc += p; return s; }).join('');
   const limites = T('Fin_Categorias').filter(c => num(c.limite_mensal) > 0 && c.tipo !== 'entrada');
   const meses = [0, 1, 2].map(i => mesAdd(m, i)), porMes = meses.map(mm => mm === m ? L : lancsDoMes(mm));
   const nomes = cartoesAtivos().map(c => c.nome);
@@ -831,8 +879,7 @@ function vFinancas() {
   <div class="mes"><button class="ibtn" data-act="finMes" data-n="-1">‹</button><b>${mesNome(m)}</b><button class="ibtn" data-act="finMes" data-n="1">›</button></div>
   <div class="sum3"><div><span>Entrou</span><b class="pos">${brl(ent)}</b></div><div><span>Saiu</span><b class="neg">${brl(sai)}</b></div><div><span>Sobrou</span><b>${brl(ent - sai)}</b></div></div>
   <div class="lbl">Pra onde foi</div>
-  <div class="card">${cats.length ? `<div class="donut"><svg viewBox="0 0 42 42"><circle r="15.915" cx="21" cy="21" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="6"/>${fatias}</svg>
-   <div class="leg">${cats.map(([c, v]) => `<div><i style="background:${e(corCat(c))}"></i><span class="sp">${e(c)}</span><b>${Math.round(v / sai * 100)}%</b></div><div class="xs mut" style="padding:0 0 4px 18px">${brl(v)}</div>`).join('')}</div></div>` : '<div class="empty">Nenhum gasto neste mês.</div>'}</div>
+  <div class="card">${cats.length ? roscaHtml(m, cats, sai) : '<div class="empty">Nenhum gasto neste mês.</div>'}</div>
   ${limites.length ? `<div class="lbl">Limites <a href="#/categorias">editar</a></div><div class="card">${limites.map(c => {
     const g = porCat[c.nome] || 0, p = g / num(c.limite_mensal) * 100;
     return `<div style="margin-bottom:12px"><div class="row sm"><i style="width:9px;height:9px;border-radius:50%;background:${e(c.cor)}"></i><b class="sp">${e(c.nome)}</b><span class="${p >= 100 ? 'neg' : p >= 80 ? '' : 'mut'}">${brl(g)} de ${brl(c.limite_mensal)}</span></div>
@@ -1145,7 +1192,7 @@ const diasAte = ds => Math.round((parse(ds) - parse(today())) / 86400000);
 const wVazio = t => `<div class="card wd"><div class="sm mut">${t}</div></div>`;
 const WIDGETS = [
   ['frase', 'Frase do dia', '4×2', 'Uma frase dos temas que você escolher.'],
-  ['gastos', 'Gastos do mês', '2×2', 'Quanto saiu no mês, por categoria, com as mesmas cores de Finanças.'],
+  ['gastos', 'Gastos do mês', '2×2', 'As despesas do mês num círculo, com as cores de Finanças.'],
   ['sonho', 'Meu sonho', '4×2', 'Quanto você já juntou na caixinha do seu sonho.', 'caixinha'],
   ['habitos', 'Hábitos de hoje', '4×4', 'A lista de hábitos do dia, com o check.'],
   ['seq', 'Sequência de hábitos', '4×2', 'Um quadradinho por dia que acende quando você cumpre o hábito. Hoje fica contornado.', 'habito'],
@@ -1160,9 +1207,7 @@ function wGastos() {
   const tot = S.reduce((s, l) => s + num(l.valor), 0), pc = {};
   S.forEach(l => { const c = l.categoria || 'Outros'; pc[c] = (pc[c] || 0) + num(l.valor); });
   const cats = Object.entries(pc).sort((a, b) => b[1] - a[1]);
-  return `<a class="card wd" href="./#/financas" target="_blank"><div class="wl">${MESES[+m.slice(5) - 1]}</div><div class="wbig">${brl(tot)}</div><div class="xs mut">gastos</div>
-  <div class="stk">${cats.map(([c, v]) => `<i style="flex:${v};background:${e(corCat(c))}"></i>`).join('')}</div>
-  ${cats.length ? `<div class="xs mut" style="margin-top:8px">${cats.slice(0, 3).map(([c, v]) => `<span style="color:${e(corCat(c))}">●</span> ${e(c)} ${Math.round(v / tot * 100)}%`).join(' · ')}</div>` : ''}</a>`;
+  return `<a class="wd wrosca" href="./#/financas" target="_blank">${roscaSvg(m, cats, tot, false)}</a>`;
 }
 function wSonho(id) {
   const cx = T('Fin_Caixinhas'), c = cx.find(x => x.id === id) || cx[0];
@@ -1573,7 +1618,14 @@ const ACT = {
   },
   tirarRefeicao: d => { const r = T('Refeicoes_Plano').find(x => x.id === d.id); put('Refeicoes_Plano', Object.assign({}, r, { ativo: false })); fecharTudo(); render(); },
 
-  finMes: d => { ST.finMes = mesAdd(ST.finMes || today().slice(0, 7), +d.n); render(); },
+  finMes: d => { ST.finMes = mesAdd(ST.finMes || today().slice(0, 7), +d.n); ST.catSel = null; ST.legTopo = 0; render(); },
+  finCat: (d, el) => {
+    ST.catSel = ST.catSel === d.v ? null : d.v;
+    pintaRosca();
+    // tocou na fatia: leva a lista até a linha dela
+    const leg = $('.leg'), linha = leg && leg.querySelector('.lg.on');
+    if (linha && el.classList.contains('fatia')) leg.scrollTo({ top: Math.max(0, linha.offsetTop - leg.clientHeight / 2 + linha.offsetHeight / 2), behavior: 'smooth' });
+  },
   novoLanc: d => folhaLanc(d && d.rep),
   escolherCartoes: () => folha(`<h2>Meus cartões</h2><p class="mut sm" style="margin-top:0">Marque só os que você quer usar.</p>
     <div class="card list">${T('Fin_Cartoes').map(c => `<div class="li" data-act="usarCartao" data-v="${e(c.nome)}"><i class="bola" style="background:${e(c.cor || '#888')}"></i><span class="sp">${e(c.nome)}</span><button type="button" class="ck pg ${cartaoEmUso(c) ? 'on' : ''}" aria-label="Usar ${e(c.nome)}">✓</button></div>`).join('') || '<div class="empty">Nenhum cartão ainda.</div>'}</div>
@@ -2020,7 +2072,7 @@ function render() {
   app.innerHTML = v(a ? decodeURIComponent(a) : a, b);
   const nav = document.querySelector('body > nav.bn'); const html = navBar(VIEWS[r] ? location.hash.replace(/^#\/?/, '') : 'inicio');
   if (nav) nav.outerHTML = html; else document.body.insertAdjacentHTML('beforeend', html);
-  pintaDieta(); hidratar(); statusSync();
+  pintaDieta(); hidratar(); statusSync(); ajustaRosca();
 }
 /* ---------- início ---------- */
 (function iniciar() {
