@@ -278,3 +278,12 @@ body.widget .wd{margin-bottom:0}
 .roda::-webkit-scrollbar{display:none}
 .roda button{display:block;width:100%;height:40px;scroll-snap-align:center;color:var(--mut);font-size:15px}
 .roda button.on{color:var(--tx);font-size:19px;font-weight:700}
+
+/* categoria › subcategoria */
+.sheet.escolhendo>*:not(.grab):not(.catp){display:none!important}
+.catsel{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:14px}
+.catp .row h2{margin:0}
+.catp button.li{width:100%;text-align:left;background:none;border-width:0 0 1px;border-style:solid;border-color:var(--line);color:var(--tx);font-size:15px}
+.catp button.li:last-child{border-bottom:0}
+.bola{width:26px;height:26px;border-radius:50%;flex:none;display:inline-block}
+.catsel .bola{width:14px;height:14px}
