@@ -664,7 +664,7 @@ function vFinancas() {
     <div class="sp"><b>${e(p.descricao)}</b><div class="xs mut">${e(p.tag)}</div></div><b class="${p.tipo === 'entrada' ? 'pos' : ''}">${brl(p.valor)}</b></div>`).join('')}</div>` : ''}
   <div class="lbl">Lançamentos <span class="mut sm">${L.length}</span></div>
   <div class="card list">${L.length ? L.map(l => `<div class="li" data-act="verLanc" data-id="${e(l.id)}"><i style="width:10px;height:10px;border-radius:50%;background:${e(corCat(l.categoria))};flex:none"></i>
-    <div class="sp" style="min-width:0"><b>${e(l.descricao || l.categoria)}</b><div class="xs mut">${dm(l.data)} · ${e(l.categoria || '')}${l.cartao ? ' · ' + e(l.cartao) : l.forma ? ' · ' + e(l.forma) : ''}</div></div>
+    <div class="sp" style="min-width:0"><b>${e(l.descricao || l.categoria)}</b><div class="xs mut">${dm(l.data)} · ${e(l.categoria || '')}${l.cartao ? ' · ' + e(l.cartao) : ''}${l.forma ? ' · ' + e(l.forma) : ''}</div></div>
     <b class="${l.tipo === 'entrada' ? 'pos' : 'neg'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</b></div>`).join('') : '<div class="empty">Nada lançado neste mês.</div>'}</div>
   <div class="grid2" style="margin-top:4px"><a class="btn ghost" href="#/categorias">Categorias</a><a class="btn ghost" href="#/caixinhas">Caixinhas</a><a class="btn ghost" href="#/contas">Contas fixas</a><a class="btn ghost" href="#/cartoes">Cartões</a></div>
   <button class="fab" data-act="novoLanc" aria-label="Novo lançamento">+</button><div style="height:20px"></div>`;
@@ -1083,7 +1083,7 @@ function folhaLanc(rep) {
   <label class="f">Descrição</label><input name="descricao" placeholder="Ex.: Mercado">
   <label class="f">Categoria</label><div data-se="tipo" data-v="saida">${picks('categoria', cats('saida'), '')}</div><div data-se="tipo" data-v="entrada" style="display:none">${picks('categoria_e', cats('entrada'), '')}</div>
   <label class="f">Como pagou</label>${picks('forma', [['pix', 'Pix'], ['debito', 'Débito'], ['credito', 'Crédito'], ['dinheiro', 'Dinheiro'], ['boleto', 'Boleto']], 'pix')}
-  <div data-se="forma" data-v="credito,debito" style="display:none"><label class="f">Cartão</label>${picks('cartao', T('Fin_Cartoes').filter(c => B(c.ativo) || c.ativo === '').map(c => [c.nome, c.nome, c.cor]), '')}</div>
+  <div data-se="forma" data-v="pix,debito,credito,boleto"><label class="f">Cartão</label>${picks('cartao', T('Fin_Cartoes').filter(c => B(c.ativo) || c.ativo === '').map(c => [c.nome, c.nome, c.cor]), '')}</div>
   <label class="f">Repetir</label>${picks('rep', [['uma', 'Só uma vez'], ['parcelado', 'Parcelado'], ['fixa', 'Fixa (repete)']], rep || 'uma')}
   <div data-se="rep" data-v="parcelado" style="display:none"><label class="f">Em quantas vezes</label><input name="parcelas" inputmode="numeric" value="2"><p class="xs mut">O valor acima é o total da compra.</p></div>
   <div data-se="rep" data-v="fixa" style="${rep === 'fixa' ? '' : 'display:none'}"><label class="f">De quanto em quanto tempo</label><select name="frequencia"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="trimestral">Trimestral</option><option value="semestral">Semestral</option><option value="anual">Anual</option></select></div>
@@ -1263,7 +1263,7 @@ const ACT = {
     const f = formDados(); const valor = num(f.valor);
     if (!valor) return toast('Coloca o valor');
     const categoria = (f.tipo === 'entrada' ? f.categoria_e : f.categoria) || (f.tipo === 'entrada' ? 'Extra' : 'Outros');
-    const cartao = /credito|debito/.test(f.forma) ? f.cartao : '';
+    const cartao = f.forma === 'dinheiro' ? '' : f.cartao;
     if (f.forma === 'credito' && !cartao) return toast('Escolhe o cartão');
     const desc = f.descricao.trim() || categoria;
     const base = { tipo: f.tipo, categoria, forma: f.forma, cartao, criado_em: new Date().toISOString() };
