@@ -305,3 +305,5 @@ body.widget .wd{margin-bottom:0}
 .teclado .op{color:var(--acc)}
 .teclado .zero{grid-column:span 2}
 .teclado .ok{background:var(--pri);border-color:var(--pri);font-weight:600;font-size:15px}
+
+.lbl a[data-act]{cursor:pointer}

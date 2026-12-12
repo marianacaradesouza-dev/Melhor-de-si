@@ -342,7 +342,8 @@ function subDe(l) {
 }
 function setSub(id, sub, herdada) { if (sub || herdada || cfg('sub|' + id)) setCfg('sub|' + id, sub || '-'); }
 const catsDoTipo = tipo => T('Fin_Categorias').filter(c => (c.tipo || 'saida') === tipo).sort((a, b) => num(a.ordem) - num(b.ordem));
-const cartoesAtivos = () => T('Fin_Cartoes').filter(c => B(c.ativo) || c.ativo === '' || c.ativo === undefined);
+const cartaoEmUso = c => B(c.ativo) || c.ativo === '' || c.ativo === undefined;
+const cartoesAtivos = () => T('Fin_Cartoes').filter(cartaoEmUso);
 function bancos() {
   const b = cartoesAtivos().map(c => [c.nome, c.nome, c.cor]);
   if (!acha('Fin_Cartoes', 'Carteira')) b.push(['Carteira', 'Carteira', '#8E8A86']);
@@ -824,8 +825,8 @@ function vFinancas() {
     return `<div style="margin-bottom:12px"><div class="row sm"><i style="width:9px;height:9px;border-radius:50%;background:${e(c.cor)}"></i><b class="sp">${e(c.nome)}</b><span class="${p >= 100 ? 'neg' : p >= 80 ? '' : 'mut'}">${brl(g)} de ${brl(c.limite_mensal)}</span></div>
     <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, p)}%;background:${p >= 100 ? '#FF4D5E' : e(c.cor)}"></i></div></div>`;
   }).join('')}</div>` : ''}
-  <div class="lbl">Cartões <a href="#/cartoes">editar</a></div>
-  ${grupos || vazio('Nenhum cartão.')}
+  <div class="lbl">Cartões <a data-act="escolherCartoes">escolher</a></div>
+  ${grupos || `<button class="btn ghost full" data-act="escolherCartoes">Escolher cartões</button>`}
   ${lista('Carteira', carteira, 'Nada na carteira neste mês.')}
   ${lista('Entradas', entradas, 'Nenhuma entrada neste mês.')}
   ${prox.length ? `<div class="lbl">Próximas contas <a href="#/contas">contas fixas</a></div><div class="card list">${prox.map(p => `<div class="li"><div class="tile" style="width:40px;height:40px;font-size:13px;border-color:${e(corCat(p.categoria))};background:${tint(corCat(p.categoria))}">${dm(p.data)}</div>
@@ -1530,6 +1531,15 @@ const ACT = {
 
   finMes: d => { ST.finMes = mesAdd(ST.finMes || today().slice(0, 7), +d.n); render(); },
   novoLanc: d => folhaLanc(d && d.rep),
+  escolherCartoes: () => folha(`<h2>Meus cartões</h2><p class="mut sm" style="margin-top:0">Marque só os que você quer usar.</p>
+    <div class="card list">${T('Fin_Cartoes').map(c => `<div class="li" data-act="usarCartao" data-v="${e(c.nome)}"><i class="bola" style="background:${e(c.cor || '#888')}"></i><span class="sp">${e(c.nome)}</span><button type="button" class="ck pg ${cartaoEmUso(c) ? 'on' : ''}" aria-label="Usar ${e(c.nome)}">✓</button></div>`).join('') || '<div class="empty">Nenhum cartão ainda.</div>'}</div>
+    <button class="btn ghost full" data-act="novoCartao">+ Novo cartão</button><div style="height:8px"></div>
+    <button class="btn ghost full" data-act="ir" data-h="#/cartoes">Cor, vencimento e excluir</button>`),
+  usarCartao: (d, el) => {
+    const c = acha('Fin_Cartoes', d.v), usar = !cartaoEmUso(c);
+    put('Fin_Cartoes', Object.assign({}, c, { ativo: usar }));
+    el.querySelector('.ck').classList.toggle('on', usar); render();
+  },
   calcAbrir: (d, el) => {
     const form = el.closest('form'); if (form.querySelector('.teclado')) return fecharCalc(form);
     const inp = form.querySelector('[name=valor]'); inp.readOnly = true; inp.blur();
