@@ -205,6 +205,13 @@ async function copiaImg(de, para) {
   if (r) { await c.put(imgKey(para), r.clone()); if (imgMem[de]) imgMem[para] = imgMem[de]; }
 }
 function hidratar() {
+  $$('[data-autor]').forEach(async el => {
+    const u = await fotoAutor(el.dataset.autor); if (!u) return;
+    el.style.backgroundImage = `url("${u}")`; el.parentElement.classList.add('com-foto');
+  });
+  $$('[data-foto-fundo]').forEach(async el => {
+    const u = await imgUrl(el.dataset.fotoFundo); if (u) el.style.backgroundImage = `linear-gradient(180deg,rgba(10,9,10,.05) 20%,rgba(10,9,10,.88) 88%),url("${u}")`;
+  });
   $$('[data-img]').forEach(async el => {
     const u = await imgUrl(el.dataset.img); if (!u) return;
     if (el.tagName === 'IMG') el.src = u; else el.style.backgroundImage = `url("${u}")`;
@@ -565,11 +572,36 @@ function navBar(p, prev) {
   const a = id => { const [t, ic, h] = ATALHOS[id]; return `<a href="#/${h}" class="${id === ativo ? 'on' : ''}">${ic}<span>${t}</span></a>`; };
   return `<nav class="bn${prev ? ' prev' : ''}">${b.slice(0, meio).map(a).join('')}<button class="plus" ${prev ? '' : 'data-act="rapido"'} aria-label="Adicionar">+</button>${b.slice(meio).map(a).join('')}</nav>`;
 }
+/* ---------- foto do autor da frase ---------- */
+const APELIDOS = { 'Buda': 'Siddhartha Gautama', 'Nietzsche': 'Friedrich Nietzsche', 'Shakespeare': 'William Shakespeare', 'Dante': 'Dante Alighieri', 'Kant': 'Immanuel Kant', 'Rousseau': 'Jean-Jacques Rousseau', 'Kierkegaard': 'Søren Kierkegaard', 'Gandhi': 'Mahatma Gandhi', 'Goethe': 'Johann Wolfgang von Goethe', 'Horácio': 'Quinto Horácio Flaco', 'Cícero': 'Marco Túlio Cícero', 'Squire Bill Widener': '' };
+const nomeAutor = a => { const t = String(a || '').split(' · ')[0].trim(); return /, o Velho/.test(t) ? t : t.split(',')[0].trim(); };
+const obraAutor = a => String(a || '').split(' · ').slice(1).join(' · ');
+const semFoto = n => !n || /^prov[ée]rbio|desconhecido|an[ôo]nimo|^cr[ôo]nicas|^b[íi]blia|\d+:\d+/i.test(n);
+async function fotoAutor(n) {
+  const minha = pf('autor_foto|' + n); if (minha) return imgUrl(minha);
+  if (/^M\.?S\.?$/i.test(n)) return imgUrl(pf('foto_url'));
+  const titulo = n in APELIDOS ? APELIDOS[n] : n;
+  if (semFoto(titulo)) return '';
+  let cache = {}; try { cache = JSON.parse(localStorage.getItem('ms_autores')) || {}; } catch (err) { }
+  if (titulo in cache) return cache[titulo];
+  try {
+    let url = '';
+    for (const lingua of ['pt', 'en']) {
+      const j = await (await fetch(`https://${lingua}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=600&redirects=1&titles=${encodeURIComponent(titulo)}`)).json();
+      const pg = Object.values((j.query || {}).pages || {})[0] || {};
+      if (pg.thumbnail) { url = pg.thumbnail.source; break; }
+    }
+    cache[titulo] = url; try { localStorage.setItem('ms_autores', JSON.stringify(cache)); } catch (err) { }
+    return url;
+  } catch (err) { return ''; }
+}
 function cardFrase(f, widget) {
-  return `<div class="card frase">${f.tema ? `<div class="wl" style="margin-bottom:6px">${e(nomeTema(f.tema))}</div>` : ''}<q>${e(f.texto)}</q>
-  <div class="row aut"><span>— ${e(f.autor || '')}</span><span class="sp"></span>
-  ${f.id ? `<button class="btn sm ghost" data-act="favFrase" data-id="${e(f.id)}">${B(f.favorita) ? '♥' : '♡'}</button>` : ''}
-  <button class="btn sm ghost" data-act="outraFrase">Outra frase</button>${widget ? `<a class="btn sm ghost" href="./" target="_blank">App</a>` : ''}</div></div>`;
+  const n = nomeAutor(f.autor), obra = obraAutor(f.autor);
+  return `<div class="card frase"><div class="foto" data-autor="${e(n)}"></div>
+  <div class="autor"><i></i>${e(n || 'Frase do dia')}</div><q>${e(f.texto)}</q>
+  ${obra || f.tema ? `<div class="obra">${e(obra || nomeTema(f.tema))}</div>` : ''}
+  <div class="acoes">${f.id ? `<button class="btn sm ghost" data-act="favFrase" data-id="${e(f.id)}">${B(f.favorita) ? '♥' : '♡'}</button>` : ''}
+  <button class="btn sm ghost" data-act="outraFrase">Outra frase</button>${semFoto(n) ? '' : `<button class="btn sm ghost" data-act="trocarFotoAutor" data-v="${e(n)}" aria-label="Trocar a foto do autor">📷</button>`}${widget ? `<a class="btn sm ghost" href="./" target="_blank">App</a>` : ''}</div></div>`;
 }
 function prog(f, t) {
   return `<div class="prog"><b>${f} de ${t}</b><span class="mut sm">feitos hoje</span><div class="bar"><i style="width:${t ? Math.round(f / t * 100) : 0}%"></i></div></div>`;
@@ -1002,11 +1034,11 @@ function vCaixinhas() {
   const cx = T('Fin_Caixinhas');
   return topo('Caixinhas', { voltar: true }) + (cx.length ? cx.map(c => {
     const p = num(c.meta_valor) ? num(c.guardado) / num(c.meta_valor) * 100 : 0; const cor = c.cor || corDe(c.id);
-    return `<div class="card"><div class="row"><div class="tile" style="border-color:${e(cor)};background:${tint(cor)}">${e(c.emoji || '💰')}</div>
-    <div class="sp"><b>${e(c.nome)}</b><div class="xs mut">${brl(c.guardado)}${num(c.meta_valor) ? ' de ' + brl(c.meta_valor) : ''}${c.prazo ? ' · até ' + dm(c.prazo) + '/' + String(c.prazo).slice(2, 4) : ''}</div></div>
-    <button class="btn sm" data-act="guardar" data-id="${e(c.id)}">+ / −</button></div>
-    ${num(c.meta_valor) ? `<div class="bar" style="margin-top:12px"><i style="width:${Math.min(100, p)}%;background:${e(barraCss(cor))}"></i></div>` : ''}
-    <div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="editCaixinha" data-id="${e(c.id)}">Editar</button><span class="sp"></span><button class="btn sm danger" data-act="tirarCaixinha" data-id="${e(c.id)}">Excluir</button></div></div>`;
+    return `<div class="card meta-foto" ${fundoAttr(c.id, cor)}><div class="row"><div class="tile" style="border-color:${e(cor)};background:#141213">${e(c.emoji || '💰')}</div><span class="sp"></span><button class="btn sm" data-act="guardar" data-id="${e(c.id)}">+ / −</button></div>
+    <div class="meta-pe"><div class="wl">Meu sonho</div><b class="meta-nome">${e(c.nome)}</b>
+    ${num(c.meta_valor) ? `<div class="row"><div class="bar sp" style="background:rgba(0,0,0,.65)"><i style="width:${Math.min(100, p)}%;background:${e(barraCss(cor))}"></i></div><b class="wbig contorno">${Math.min(100, Math.round(p))}%</b></div>` : ''}
+    <div class="xs">${brl(c.guardado)}${num(c.meta_valor) ? ' de ' + brl(c.meta_valor) : ' guardados'}${c.prazo ? ' · até ' + dm(c.prazo) + '/' + String(c.prazo).slice(2, 4) : ''}</div>
+    <div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="editCaixinha" data-id="${e(c.id)}">Editar</button><span class="sp"></span><button class="btn sm danger" data-act="tirarCaixinha" data-id="${e(c.id)}">Excluir</button></div></div></div>`;
   }).join('') : vazio('Nenhuma caixinha ainda. Crie uma ou me fale no Claude.')) +
     `<button class="btn ghost full" data-act="editCaixinha">+ Nova caixinha</button>`;
 }
@@ -1021,7 +1053,7 @@ function vEvolucao(aba) {
   const novo = `<button class="btn sm" data-act="novoProjeto" data-v="${tipo}">Criar ${tipo === 'meta' ? 'meta' : 'projeto'}</button>`;
   return topo('Evolução') + tabs + `<p class="mut sm" style="margin:0 0 10px">${TIPOS[tipo][2]}</p>
   <div class="chips" style="margin-bottom:14px">${['todos', ...Object.keys(STATUS)].map(s => `<button class="chip ${f === s ? 'on' : ''}" data-act="projFiltro" data-v="${s}">${s === 'todos' ? 'Todos' : STATUS[s]}</button>`).join('')}</div>
-  ${ps.length ? `<div class="pgrid">${ps.map(p => `<a class="pcard" href="#/projeto/${e(p.id)}">${p.capa_url && p.icone !== 'capa' ? `<div class="cap" data-img="${e(p.capa_url)}"></div>` : ''}
+  ${ps.length ? `<div class="pgrid">${ps.map(p => `<a class="pcard" href="#/projeto/${e(p.id)}">${cfg('fundo|' + p.id) ? `<div class="cap" ${fundoAttr(p.id, p.cor || corDe(p.id))}></div>` : p.capa_url && p.icone !== 'capa' ? `<div class="cap" data-img="${e(p.capa_url)}"></div>` : ''}
     ${tileProjeto(p)}<b>${e(p.nome)}</b><span class="badge ${e(p.status)}">${e(STATUS[p.status] || p.status || '')}</span>
     ${p.proximo_passo ? `<div class="xs mut">Próximo: ${e(p.proximo_passo)}</div>` : ''}</a>`).join('')}</div>` : vazio(tipo === 'meta' ? 'Nenhuma meta aqui.' : 'Nenhum projeto aqui.', novo)}
   <div style="text-align:center;margin-top:18px"><a class="sm mut" href="#/lixeira">🗑 Lixeira${lix ? ` (${lix})` : ''}</a></div>
@@ -1038,9 +1070,9 @@ function vProjeto(id) {
   let seq = 0; { let d = chk(hoje) ? hoje : addDays(hoje, -1); while (chk(d) && seq < 2000) { seq++; d = addDays(d, -1); } }
   const mes = ST.projMes[id] || hoje.slice(0, 7);
   return topo(p.nome, { voltar: true }) + `
-  ${p.capa_url ? `<div class="hero" data-img="${e(p.capa_url)}"></div>` : ''}
+  ${cfg('fundo|' + p.id) ? `<div class="hero" ${fundoAttr(p.id, c)}></div>` : p.capa_url ? `<div class="hero" data-img="${e(p.capa_url)}"></div>` : ''}
   <div class="row" style="padding:0 6px;margin-bottom:12px">${tileProjeto(Object.assign({}, p, { icone: p.icone === 'capa' ? 'emoji' : p.icone }), 64)}
-   <div class="sp" style="${p.capa_url ? 'padding-top:30px' : ''}"><h1 style="font-size:22px">${e(p.nome)}</h1><div class="sm mut">${e(p.descricao || mod.desc)}</div></div></div>
+   <div class="sp" style="${p.capa_url || cfg('fundo|' + p.id) ? 'padding-top:30px' : ''}"><h1 style="font-size:22px">${e(p.nome)}</h1><div class="sm mut">${e(p.descricao || mod.desc)}</div></div></div>
   <div class="chips" style="margin-bottom:12px">${Object.keys(STATUS).map(s => `<button class="chip ${p.status === s ? 'on' : ''}" data-act="projStatus" data-id="${e(id)}" data-v="${s}">${STATUS[s]}</button>`).join('')}</div>
   <label class="f">Próximo passo</label><input value="${e(p.proximo_passo || '')}" placeholder="O que vem agora?" data-on="campo" data-t="Projetos" data-k="${e(id)}" data-f="proximo_passo">
   ${p.modelo === 'desafio' ? `<div class="lbl">Check de hoje</div>
@@ -1212,8 +1244,7 @@ function wSonho(id) {
   const cx = T('Fin_Caixinhas'), c = cx.find(x => x.id === id) || cx[0];
   if (!c) return wVazio('Crie uma caixinha em Finanças › Caixinhas.');
   const cor = c.cor || corDe(c.id), meta = num(c.meta_valor), g = num(c.guardado), p = meta ? Math.min(100, Math.round(g / meta * 100)) : 0;
-  const fundo = fundoCss(String(cfg('fundo|' + c.id) || ''), cor);
-  return `<a class="card wd sonho" href="./#/caixinhas" target="_blank" style="background-image:${e(fundo)}"><div class="row"><div class="tile" style="border-color:${e(cor)};background:#141213">${e(c.emoji || '💰')}</div>
+  return `<a class="card wd sonho" href="./#/caixinhas" target="_blank" ${fundoAttr(c.id, cor)}><div class="row"><div class="tile" style="border-color:${e(cor)};background:#141213">${e(c.emoji || '💰')}</div>
   <div class="sp"><div class="wl">Meu sonho</div><b>${e(c.nome)}</b></div>${meta ? `<div class="wbig contorno">${p}%</div>` : ''}</div>
   ${meta ? `<div class="bar" style="margin-top:12px;background:rgba(0,0,0,.65)"><i style="width:${p}%;background:${e(barraCss(cor))}"></i></div>` : ''}<div class="xs" style="margin-top:6px">${brl(g)}${meta ? ' de ' + brl(meta) : ' guardados'}</div></a>`;
 }
@@ -1362,7 +1393,17 @@ const picks = (nome, opts, atual, extra = '') => `<input type="hidden" name="${n
 const corPicks = (atual) => `<input type="hidden" name="cor" value="${e(atual)}"><div class="chips" data-grupo="cor">${VIVID.map(c => `<button type="button" class="swatch ${atual === c ? 'on' : ''}" style="background:${c}" data-act="pick" data-n="cor" data-v="${c}"></button>`).join('')}</div>`;
 const emojiPicks = (atual) => `<input type="hidden" name="emoji" value="${e(atual)}"><div class="emo" data-grupo="emoji">${EMOJIS.map(x => `<button type="button" class="${atual === x ? 'on' : ''}" data-act="pick" data-n="emoji" data-v="${x}">${x}</button>`).join('')}</div>`;
 const FUNDOS = [['', 'Padrão'], ['viagem', 'Viagem'], ['dinheiro', 'Dinheiro'], ['namorada', 'Namorada'], ['casamento', 'Casamento'], ['carro', 'Carro'], ['casa', 'Casa'], ['estudo', 'Estudo']];
-const fundoPicks = (atual, cor) => `<input type="hidden" name="fundo" value="${e(atual)}"><div class="fundos" data-grupo="fundo">${FUNDOS.map(([v, n]) => `<button type="button" class="${atual === v ? 'on' : ''}" data-act="pick" data-n="fundo" data-v="${v}" style="background-image:${v ? `url(fundos/${v}.jpg)` : `linear-gradient(90deg,#141213 10%,${e(cor)})`}"><b>${n}</b></button>`).join('')}</div>`;
+const fundoPicks = (atual, cor) => (ACT._fundo = null) || `<input type="hidden" name="fundo" value="${e(atual)}"><div class="fundos" data-grupo="fundo">${FUNDOS.map(([v, n]) => `<button type="button" class="${atual === v ? 'on' : ''}" data-act="pick" data-n="fundo" data-v="${v}" style="background-image:${v ? `url(fundos/${v}.jpg)` : `linear-gradient(90deg,#141213 10%,${e(cor)})`}"><b>${n}</b></button>`).join('')}<label class="minha ${atual === 'foto' ? 'on' : ''}"><b>📷 Minha foto</b><input type="file" accept="image/*" hidden data-on="fundoFoto"></label></div>`;
+// fundo de uma meta: a foto escolhida, um tema ou o degradê da cor
+const fundoAttr = (id, cor) => {
+  const t = String(cfg('fundo|' + id) || ''), foto = t === 'foto' && pf('fundo_foto|' + id);
+  return foto ? `data-foto-fundo="${e(foto)}" style="background-color:#141213"` : `style="background-image:${e(fundoCss(t, cor))}"`;
+};
+function salvarFundo(id, fundo) {
+  if (fundo === 'foto' && ACT._fundo) putImg('Perfil', { campo: 'fundo_foto|' + id, valor: '' }, 'valor', ACT._fundo);
+  ACT._fundo = null;
+  if ((fundo || '') !== String(cfg('fundo|' + id) || '')) setCfg('fundo|' + id, fundo || '');
+}
 const fundoCss = (tema, cor) => FUNDOS.some(f => f[0] && f[0] === tema)
   ? `linear-gradient(90deg,rgba(20,18,19,.95) 10%,rgba(20,18,19,.72) 45%,rgba(20,18,19,0) 85%),url(fundos/${tema}.jpg)`
   : `linear-gradient(90deg,#141213 12%,color-mix(in srgb,${cor} 45%,#141213) 55%,${cor})`;
@@ -1544,6 +1585,7 @@ const ACT = {
   pausarHabito: d => { const h = T('Habitos').find(x => x.id === d.id); put('Habitos', Object.assign({}, h, { ativo: !(B(h.ativo) || h.ativo === '') })); render(); },
   excluirHabito: d => folha(`<h2>Excluir hábito?</h2><p class="mut">O histórico de dias feitos continua guardado na planilha.</p><button class="btn danger full" data-act="excluirHabitoOk" data-id="${e(d.id)}">Excluir</button>`),
   excluirHabitoOk: d => { apaga('Habitos', T('Habitos').find(x => x.id === d.id)); fecharTudo(); location.hash = '#/evolucao/hab'; },
+  trocarFotoAutor: d => folha(`<h2>Foto de ${e(d.v)}</h2><p class="sm mut">Escolha uma da galeria. Ela aparece em preto e branco.</p><label class="btn full">Escolher foto<input type="file" accept="image/*" hidden data-on="fotoDoAutor" data-v="${e(d.v)}"></label>`),
   outraFrase: () => {
     const f = frasesAtivas(); if (f.length < 2) return;
     const atual = fraseDoDia(); let x; do { x = f[Math.floor(Math.random() * f.length)]; } while (x.id === atual.id);
@@ -1752,7 +1794,7 @@ const ACT = {
     const f = formDados(); if (!f.nome.trim()) return;
     const base = d.id ? T('Fin_Caixinhas').find(x => x.id === d.id) : { id: uid('c'), guardado: 0, criado_em: today() };
     put('Fin_Caixinhas', Object.assign({}, base, { nome: f.nome.trim(), meta_valor: num(f.meta_valor) || '', prazo: f.prazo, emoji: f.emoji, cor: f.cor }));
-    const cid = base.id; if ((f.fundo || '') !== String(cfg('fundo|' + cid) || '')) setCfg('fundo|' + cid, f.fundo || '');
+    salvarFundo(base.id, f.fundo);
     fecharTudo(); render();
   },
   guardar: d => folha(`<h2>Mexer na caixinha</h2><form onsubmit="return false"><label class="f">Valor (R$)</label><input name="v" inputmode="decimal" required>
@@ -1768,7 +1810,7 @@ const ACT = {
     const f = formDados(); if (!f.nome.trim()) return toast('Dá um nome');
     const base = d.id ? T('Projetos').find(p => p.id === d.id) : { id: uid('p'), modelo: f.modelo || 'branco', na_inicial: true, criado_em: today(), excluido_em: '' };
     const row = Object.assign({}, base, { nome: f.nome.trim(), descricao: f.descricao, icone: f.icone, emoji: f.emoji, cor: f.cor, status: f.status, tipo: f.tipo || base.tipo || 'projeto' });
-    if ((f.fundo || '') !== String(cfg('fundo|' + row.id) || '')) setCfg('fundo|' + row.id, f.fundo || '');
+    salvarFundo(row.id, f.fundo);
     if (ACT._capa) { putImg('Projetos', row, 'capa_url', ACT._capa); ACT._capa = null; } else put('Projetos', row);
     fecharTudo(); location.hash = '#/projeto/' + row.id; render();
   },
@@ -1869,6 +1911,13 @@ const ON = {
   },
   cor: (d, el) => { setCfg(d.f, el.value); aplicarTema(); },
   escurecer: (d, el) => { setCfg('escurecer_fundo', el.value); aplicarTema(); const l = el.previousElementSibling; if (l) l.querySelector('span').textContent = el.value + '%'; },
+  fotoDoAutor: async (d, el) => { if (!el.files[0]) return; const img = await lerImagem(el.files[0], 700); putImg('Perfil', { campo: 'autor_foto|' + d.v, valor: '' }, 'valor', img); fecharTudo(); render(); },
+  fundoFoto: async (d, el) => {
+    if (!el.files[0]) return; ACT._fundo = await lerImagem(el.files[0], 1100);
+    const g = el.closest('[data-grupo]'), l = el.closest('label');
+    g.querySelectorAll('.on').forEach(b => b.classList.remove('on')); l.classList.add('on'); l.style.backgroundImage = `url("${ACT._fundo.data}")`;
+    el.closest('form').querySelector('[name=fundo]').value = 'foto';
+  },
   fotoPerfil: async (d, el) => { if (!el.files[0]) return; const img = await lerImagem(el.files[0], 600); putImg('Perfil', { campo: 'foto_url', valor: '' }, 'valor', img); render(); },
   novoFundo: async (d, el) => {
     if (!el.files[0]) return; toast('Preparando a foto…');
