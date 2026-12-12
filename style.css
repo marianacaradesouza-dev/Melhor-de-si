@@ -331,3 +331,5 @@ body.widget .wd{margin-bottom:0}
 
 .lbl a[data-act]{cursor:pointer}
 .frase .acoes .sobre{width:34px;padding:0;border-radius:50%;font-weight:800;color:var(--luz);border-color:var(--luz)}
+
+.rolavel{max-height:340px;overflow-y:auto;overscroll-behavior:contain}

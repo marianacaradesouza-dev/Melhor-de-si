@@ -936,7 +936,7 @@ function vFinancas() {
   const carteira = saidas.filter(l => solto(l.cartao)), entradas = L.filter(l => l.tipo === 'entrada');
   const lista = (titulo, itens, nada) => `<div class="lbl">${titulo} <span class="mut sm">${brl(itens.reduce((s, l) => s + num(l.valor), 0))}</span></div>
   <div class="card list">${itens.length ? itens.map(linhaLanc).join('') : `<div class="empty">${nada}</div>`}</div>`;
-  const prox = proximasContas();
+  const prox = contasAPagar();
   return topo('Finanças') + `
   <div class="mes"><button class="ibtn" data-act="finMes" data-n="-1">‹</button><b>${mesNome(m)}</b><button class="ibtn" data-act="finMes" data-n="1">›</button></div>
   <div class="sum3"><div><span>Entrou</span><b class="pos">${brl(ent)}</b></div><div><span>Saiu</span><b class="neg">${brl(sai)}</b></div><div><span>Sobrou</span><b>${brl(ent - sai)}</b></div></div>
@@ -951,8 +951,7 @@ function vFinancas() {
   ${grupos || `<button class="btn ghost full" data-act="escolherCartoes">Escolher cartões</button>`}
   ${lista('Carteira', carteira, 'Nada na carteira neste mês.')}
   ${lista('Entradas', entradas, 'Nenhuma entrada neste mês.')}
-  ${prox.length ? `<div class="lbl">Próximas contas <a href="#/contas">contas fixas</a></div><div class="card list">${prox.map(p => `<div class="li"><div class="tile" style="width:40px;height:40px;font-size:13px;border-color:${e(corCat(p.categoria))};background:${tint(corCat(p.categoria))}">${dm(p.data)}</div>
-    <div class="sp"><b>${e(p.descricao)}</b><div class="xs mut">${e(p.tag)}</div></div><b class="${p.tipo === 'entrada' ? 'pos' : ''}">${brl(p.valor)}</b></div>`).join('')}</div>` : ''}
+  <div class="lbl">Contas a pagar <a href="#/contas">contas fixas</a></div><div class="card list rolavel">${prox.map(linhaConta).join('') || '<div class="empty">Tudo pago 🙌</div>'}</div>
   <div class="grid2" style="margin-top:4px"><a class="btn ghost" href="#/categorias">Categorias</a><a class="btn ghost" href="#/caixinhas">Caixinhas</a><a class="btn ghost" href="#/contas">Contas fixas</a><a class="btn ghost" href="#/cartoes">Cartões</a></div>
   <button class="fab" data-act="novoLanc" aria-label="Novo lançamento">+</button><div style="height:20px"></div>`;
 }
@@ -964,23 +963,71 @@ const linhaLanc = l => `<div class="li arrasta" data-act="verLanc" data-id="${e(
   <b class="${l.tipo === 'entrada' ? 'pos' : 'neg'}" style="white-space:nowrap">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</b>
   <button class="ck pg ${pago(l.id) ? 'on' : ''}" data-act="pagar" data-id="${e(l.id)}" aria-label="${l.tipo === 'entrada' ? 'Marcar recebido' : 'Marcar pago'}">✓</button></div>`;
 const doCartao = (lista, nome) => lista.filter(l => l.tipo !== 'entrada' && l.cartao === nome);
+// dia em que a fatura do mês vence (sem dia cadastrado, fim do mês)
+function venceEm(nome, m) {
+  const dia = num((acha('Fin_Cartoes', nome) || {}).dia_vencimento);
+  return dia ? m + '-' + pad(Math.min(dia, +fimMes(m).slice(8))) : fimMes(m);
+}
+// tudo que falta pagar até daqui a 30 dias: cada cartão vira uma linha só, o resto vai um a um
+function contasAPagar() {
+  const ate = addDays(today(), 30), atual = today().slice(0, 7), out = [];
+  [-1, 0, 1].map(i => mesAdd(atual, i)).forEach(m => {
+    const faturas = {};
+    lancsDoMes(m).forEach(l => {
+      if (l.tipo === 'entrada' || pago(l.id)) return;
+      if (!solto(l.cartao)) return (faturas[l.cartao] = faturas[l.cartao] || []).push(l);
+      const data = String(l.data).slice(0, 10);
+      if (data <= ate) out.push({ id: l.id, nome: l.descricao || l.categoria, data, valor: num(l.valor), cor: corCat(l.categoria) });
+    });
+    Object.entries(faturas).forEach(([nome, itens]) => {
+      const data = venceEm(nome, m);
+      if (data <= ate) out.push({ cartao: nome, mes: m, nome, data, valor: itens.reduce((t, l) => t + num(l.valor), 0), cor: (acha('Fin_Cartoes', nome) || {}).cor || '#888' });
+    });
+  });
+  return out.sort((a, b) => a.data.localeCompare(b.data));
+}
+function quandoVence(data) {
+  const n = diasAte(data);
+  return n < 0 ? ['atrasada · venceu ' + dm(data), 'var(--neg)'] : n === 0 ? ['vence hoje', 'var(--neg)'] : n === 1 ? ['vence amanhã', 'var(--neg)'] : ['vence ' + dm(data), n <= 3 ? 'var(--neg)' : 'var(--mut)'];
+}
+const linhaConta = c => { const [txt, cor] = quandoVence(c.data); return `<div class="li"><i style="width:${c.cartao ? '4px;height:30px;border-radius:2px' : '10px;height:10px;border-radius:50%'};background:${e(c.cor)};flex:none"></i>
+  <div class="sp" style="min-width:0"><b>${e(c.nome)}</b><div class="xs" style="color:${cor}">${txt}</div></div><b style="white-space:nowrap">${brl(c.valor)}</b>
+  <button class="ck pg" ${c.cartao ? `data-act="pagarFatura" data-v="${e(c.cartao)}" data-m="${c.mes}"` : `data-act="pagar" data-id="${e(c.id)}"`} aria-label="Marcar ${e(c.nome)} como pago">✓</button></div>`; };
+function pagarFatura(nome, m) {
+  doCartao(lancsDoMes(m), nome).forEach(l => {
+    if (pago(l.id)) return;
+    if (!acha('Fin_Lancamentos', l.id)) put('Fin_Lancamentos', l);
+    setCfg('pago|' + l.id, '1');
+  });
+  render(); toast(nome + ' pago ✓');
+}
 function cartaoHtml(nome, m, meses, porMes) {
   const c = T('Fin_Cartoes').find(x => x.nome === nome) || {};
   const itens = doCartao(porMes[0], nome), soma = x => x.reduce((s, l) => s + num(l.valor), 0);
   const total = soma(itens), falta = soma(itens.filter(l => !pago(l.id))), quitado = itens.length > 0 && itens.every(l => pago(l.id));
-  const vence = num(c.dia_vencimento) ? m + '-' + pad(Math.min(num(c.dia_vencimento), +fimMes(m).slice(8))) : fimMes(m);
+  const vence = venceEm(nome, m);
   const [txt, cor] = quitado ? ['Pago', 'var(--pos)'] : vence < today() ? ['Atrasado', 'var(--neg)'] : ['Não pago', '#FFB703'];
   const aberto = !!(ST.cartAberto || {})[nome];
   return `<div class="card cart arrasta" data-cartao="${e(nome)}" style="border-left-color:${e(c.cor || '#888')}">
   <div class="row" data-act="cartAbrir" data-v="${e(nome)}" style="gap:12px"><div class="sp" style="min-width:0"><b>${e(nome)}</b> <span class="mut">${aberto ? '▾' : '▸'}</span>
     <div class="xs mut">${c.dia_vencimento ? 'vence dia ' + e(c.dia_vencimento) + ' · ' : ''}${plural(itens.length, 'cobrança', 'cobranças')}</div>
     ${itens.length ? `<div class="xs" style="color:${cor}">● ${txt}${!quitado && falta < total ? ' · falta ' + brl(falta) : ''}</div>` : ''}</div>
+   <button type="button" class="ibtn" style="width:34px;height:34px;flex:none" data-act="editarCartao" data-v="${e(nome)}" aria-label="Editar ${e(nome)}">✎</button>
    <b style="white-space:nowrap">${brl(total)}</b>${itens.length ? `<button class="ck pg ${quitado ? 'on' : ''}" data-act="pagarCartao" data-v="${e(nome)}" aria-label="Marcar ${e(nome)} como pago">✓</button>` : ''}</div>
   <div class="xs mut" style="margin-top:8px">${[1, 2].map(i => `${MESES[+meses[i].slice(5) - 1].slice(0, 3)} ${brl(soma(doCartao(porMes[i], nome)))}`).join(' · ')}</div>
   ${aberto ? `<div class="list dentro">${itens.map(l => `<div class="li" data-act="verLanc" data-id="${e(l.id)}"><i style="width:8px;height:8px;border-radius:50%;background:${e(corCat(l.categoria))};flex:none"></i>
      <div class="sp" style="min-width:0"><b class="sm">${e(l.descricao || l.categoria)}</b><div class="xs mut">${dm(l.data)} · ${e(rotuloCat(l))}</div></div>
      <span class="sm" style="white-space:nowrap">${pago(l.id) ? '<span class="pos">✓</span> ' : ''}${brl(l.valor)}</span></div>`).join('') || '<div class="empty">Nada neste mês.</div>'}</div>
    <button class="btn ghost full sm" data-act="novoNoCartao" data-v="${e(nome)}">+ Adicionar cobrança</button>` : ''}</div>`;
+}
+function folhaCartao(nome) {
+  const c = (nome && acha('Fin_Cartoes', nome)) || { cor: VIVID[2] };
+  const fixo = nome === 'Carteira';
+  folha(`<h2>${nome ? 'Editar cartão' : 'Novo cartão'}</h2><form onsubmit="return false">
+  <label class="f">Nome</label><input name="nome" value="${e(nome || '')}" ${fixo ? 'readonly' : ''} required>
+  <label class="f">Cor</label>${corPicks(c.cor || VIVID[2])}
+  <label class="f">Vence dia</label><input name="dia_vencimento" inputmode="numeric" placeholder="Ex.: 14" value="${e(c.dia_vencimento || '')}">
+  <div style="height:16px"></div><button class="btn full" data-act="salvarCartao" data-v="${e(nome || '')}">${nome ? 'Salvar' : 'Criar'}</button></form>`);
 }
 function quitarCartao(nome, desfazer) {
   const itens = doCartao(lancsDoMes(ST.finMes || today().slice(0, 7)), nome); if (!itens.length) return;
@@ -1024,15 +1071,6 @@ document.addEventListener('touchcancel', soltarArrasto);
 // o dedo que arrastou não conta como toque
 document.addEventListener('click', ev => { if (performance.now() - fimArrasto < 350) { ev.stopPropagation(); ev.preventDefault(); } }, true);
 
-function proximasContas() {
-  const de = addDays(today(), 1), ate = addDays(today(), 30), out = [];
-  T('Fin_Recorrentes').filter(r => B(r.ativo)).forEach(r => ocorrencias(r, de, ate).forEach(d => {
-    const id = 'r_' + r.id + '_' + d, l = acha('Fin_Lancamentos', id);
-    const v = l || r; if (!pago(id) && !(l && B(l.cancelado))) out.push({ data: l ? l.data : d, descricao: v.descricao, valor: num(v.valor), categoria: v.categoria, tipo: r.movimento || 'saida', tag: 'fixa · ' + (r.frequencia || 'mensal') });
-  }));
-  lancs().filter(l => l.data >= de && l.data <= ate && l.parcela && !pago(l.id)).forEach(l => out.push({ data: l.data, descricao: l.descricao, valor: num(l.valor), categoria: l.categoria, tipo: l.tipo, tag: `parcela ${l.parcela}/${l.parcelas_total}` }));
-  return out.sort((a, b) => a.data.localeCompare(b.data)).slice(0, 8);
-}
 function vCategorias() {
   const cs = T('Fin_Categorias').slice().sort((a, b) => num(a.ordem) - num(b.ordem));
   return topo('Categorias e limites', { voltar: true }) + `<p class="sm mut">Toque na bolinha pra trocar a cor. O limite é por mês, e o WhatsApp te avisa em 80% e em 100%.</p>
@@ -1049,7 +1087,7 @@ function vCartoes() {
    <div><label class="f">Vence dia</label><input inputmode="numeric" value="${e(c.dia_vencimento || '')}" data-on="campoNum" data-t="Fin_Cartoes" data-k="${e(c.nome)}" data-f="dia_vencimento"></div>
    <label class="f">Limite (R$)</label><input inputmode="decimal" value="${e(c.limite || '')}" data-on="campoNum" data-t="Fin_Cartoes" data-k="${e(c.nome)}" data-f="limite">
    <div class="row" style="margin-top:12px"><label class="sm row sp"><input type="checkbox" ${B(c.ativo) || c.ativo === '' ? 'checked' : ''} data-on="campoBool" data-t="Fin_Cartoes" data-k="${e(c.nome)}" data-f="ativo"> Em uso</label>
-   <button class="btn sm danger" data-act="tirarCartao" data-id="${e(c.nome)}">Excluir</button></div></div>`).join('')}
+   <button class="btn sm ghost" data-act="editarCartao" data-v="${e(c.nome)}">Editar</button><button class="btn sm danger" data-act="tirarCartao" data-id="${e(c.nome)}">Excluir</button></div></div>`).join('')}
   <button class="btn ghost full" data-act="novoCartao">+ Novo cartão</button>`;
 }
 function vContas() {
@@ -1260,7 +1298,7 @@ const WIDGETS = [
   ['seq', 'Sequência de hábitos', '4×2', 'Um quadradinho por dia que acende quando você cumpre o hábito. Hoje fica contornado.', 'habito'],
   ['contagem', 'Contagem regressiva', '2×2', 'Quantos dias faltam pra um evento, com o símbolo que você escolher no fim da barra.', 'contagem'],
   ['treino', 'Treino de hoje', '2×2', 'O treino do dia, com atalho direto pro Treinar agora.'],
-  ['conta', 'Próxima conta', '2×2', 'A conta que vence primeiro, com valor e quantos dias faltam.'],
+  ['conta', 'Contas a pagar', '4×2', 'Lista do que falta pagar; cada cartão numa linha, com o check.'],
   ['agua', 'Água e refeições', '2×2', 'Quanto de água você já bebeu e quantas refeições do plano já fez.'],
   ['projeto', 'Projeto em foco', '4×2', 'Um projeto que você escolher, com a sequência e o check de hoje.', 'projeto']
 ];
@@ -1311,11 +1349,7 @@ function wTreino() {
   <div style="margin-top:10px">${ok ? '<span class="chip on">Feito ✓</span>' : `<a class="btn sm" href="./#/treinar/${e(t.id)}" target="_blank">Treinar agora</a>`}</div></div>`;
 }
 function wConta() {
-  const c = proximasContas().find(x => x.tipo !== 'entrada');
-  if (!c) return `<div class="card wd"><div class="wl">Próxima conta</div><div class="sm mut">Nada vencendo nos próximos 30 dias 🙌</div></div>`;
-  const n = diasAte(c.data);
-  return `<a class="card wd" href="./#/financas" target="_blank"><div class="wl">Próxima conta</div><div class="sm">${e(c.descricao)} · dia ${+c.data.slice(8)}</div><div class="wbig">${brl(c.valor)}</div>
-  <div class="xs" style="color:${n <= 3 ? 'var(--neg)' : 'var(--mut)'}">vence ${n === 1 ? 'amanhã' : 'em ' + n + ' dias'}</div></a>`;
+  return `<div class="card wd"><div class="wl">Contas a pagar</div><div class="list rolavel">${contasAPagar().map(linhaConta).join('') || '<div class="sm mut">Tudo pago 🙌</div>'}</div></div>`;
 }
 function wAgua() {
   const hoje = today(), reg = id => acha('Refeicoes_Registro', hoje + '|' + id);
@@ -1728,6 +1762,8 @@ const ACT = {
   },
   cartAbrir: d => { const a = ST.cartAberto || (ST.cartAberto = {}); a[d.v] = !a[d.v]; render(); },
   pagarCartao: d => quitarCartao(d.v, true),
+  pagarFatura: d => pagarFatura(d.v, d.m),
+  editarCartao: d => folhaCartao(d.v),
   novoNoCartao: d => {
     folhaLanc();
     const chip = [...document.querySelectorAll('.sheet [data-n=cartao]')].find(b => b.dataset.v === d.v); if (chip) ACT.pick(chip.dataset, chip);
@@ -1810,8 +1846,21 @@ const ACT = {
     <div style="height:16px"></div><button class="btn full" data-act="salvarCat">Criar</button></form>`),
   salvarCat: () => { const f = formDados(); const n = f.nome.trim(); if (!n) return; if (acha('Fin_Categorias', n)) return toast('Já existe'); put('Fin_Categorias', { nome: n, cor: f.cor, tipo: f.tipo, limite_mensal: '', ordem: T('Fin_Categorias').length + 1 }); fecharTudo(); render(); },
   tirarCat: d => { if (T('Fin_Lancamentos').some(l => l.categoria === d.id)) return toast('Tem lançamentos nessa categoria'); apaga('Fin_Categorias', acha('Fin_Categorias', d.id)); render(); },
-  novoCartao: () => folha(`<h2>Novo cartão</h2><form onsubmit="return false"><label class="f">Nome</label><input name="nome" required><label class="f">Cor</label>${corPicks(VIVID[2])}<div style="height:16px"></div><button class="btn full" data-act="salvarCartao">Criar</button></form>`),
-  salvarCartao: () => { const f = formDados(); const n = f.nome.trim(); if (!n || acha('Fin_Cartoes', n)) return; put('Fin_Cartoes', { nome: n, cor: f.cor, ativo: true }); fecharTudo(); render(); },
+  novoCartao: () => folhaCartao(),
+  salvarCartao: d => {
+    const f = formDados(), novo = f.nome.trim(), velho = d.v;
+    if (!novo) return toast('Dá um nome pro cartão');
+    if (novo !== velho && acha('Fin_Cartoes', novo)) return toast('Já existe um cartão com esse nome');
+    const dia = Math.round(num(f.dia_vencimento));
+    if (dia && (dia < 1 || dia > 31)) return toast('O dia vai de 1 a 31');
+    const antes = velho ? acha('Fin_Cartoes', velho) : null;
+    put('Fin_Cartoes', Object.assign({ ativo: true }, antes, { nome: novo, cor: f.cor || (antes && antes.cor) || VIVID[2], dia_vencimento: dia || '' }));
+    if (antes && novo !== velho) { // trocou o nome: leva junto os lançamentos e as contas fixas
+      ['Fin_Lancamentos', 'Fin_Recorrentes'].forEach(t => T(t).filter(x => x.cartao === velho).forEach(x => put(t, Object.assign({}, x, { cartao: novo }))));
+      apaga('Fin_Cartoes', antes);
+    }
+    fecharTudo(); render(); toast('Cartão salvo');
+  },
   tirarCartao: d => { apaga('Fin_Cartoes', acha('Fin_Cartoes', d.id)); render(); },
   tirarConta: d => folha(`<h2>Excluir conta fixa?</h2><p class="mut">Os meses já lançados continuam. Ela só para de se repetir.</p><button class="btn danger full" data-act="tirarContaOk" data-id="${e(d.id)}">Excluir</button>`),
   tirarContaOk: d => { apaga('Fin_Recorrentes', T('Fin_Recorrentes').find(r => r.id === d.id)); fecharTudo(); render(); },
