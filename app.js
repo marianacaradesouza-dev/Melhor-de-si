@@ -756,14 +756,27 @@ function iniciaDescanso(seg) {
   }, 1000);
 }
 
+const OBJ_DIETA = [['perder', 'Perder peso', 0.85, 'perder peso'], ['manter', 'Manter', 1, 'manter o peso'], ['ganhar', 'Ganhar massa', 1.1, 'ganhar massa']];
+const emCm = v => { const n = num(v); return n > 0 && n < 3 ? Math.round(n * 100) : n; };
+const objDieta = (escolhido, texto) => escolhido || (/perder|emagrec|gordura|secar/i.test(texto) ? 'perder' : /ganhar|massa|hipertrof/i.test(texto) ? 'ganhar' : 'manter');
+// v(chave) devolve o campo do perfil (salvo ou o que está sendo digitado)
+function calcDieta(v) {
+  const peso = num(v('peso_kg')), alt = emCm(v('altura_cm')), idade = num(v('idade'));
+  const nivel = String(v('nivel_atividade') || '').toLowerCase();
+  const fator = /sedent/.test(nivel) ? 1.2 : /leve/.test(nivel) ? 1.375 : /intens|muito/.test(nivel) ? 1.725 : 1.55;
+  const obj = OBJ_DIETA.find(o => o[0] === objDieta(v('objetivo_dieta'), String(v('objetivo') || '')));
+  const r10 = n => Math.round(n / 10) * 10;
+  const basal = peso && alt && idade ? r10(10 * peso + 6.25 * alt - 5 * idade + (v('sexo') === 'M' ? 5 : -161)) : 0;
+  const gasto = basal ? r10(basal * fator) : 0;
+  const orient = basal ? Math.max(basal, r10(gasto * obj[2])) : 0;
+  const sv = String(v('meta_seguir') ?? '');
+  const seguir = sv ? sv === '1' : !num(v('meta_kcal')); // quem já tinha meta própria continua com ela
+  return { basal, gasto, orient, seguir, obj, meta: seguir ? orient : num(v('meta_kcal')) };
+}
+
 function abaAlimentacao() {
   const hoje = today();
-  const peso = num(pf('peso_kg')), alt = num(pf('altura_cm')), idade = num(pf('idade')), sexo = pf('sexo') || 'F';
-  const basal = peso && alt && idade ? Math.round(10 * peso + 6.25 * alt - 5 * idade + (sexo === 'M' ? 5 : -161)) : 0;
-  const nivel = String(pf('nivel_atividade') || '').toLowerCase();
-  const fator = /sedent/.test(nivel) ? 1.2 : /leve/.test(nivel) ? 1.375 : /intens|muito/.test(nivel) ? 1.725 : 1.55;
-  const gasto = basal ? Math.round(basal * fator) : 0;
-  const meta = num(pf('meta_kcal')) || (gasto ? gasto - 500 : 0);
+  const { basal, gasto, meta } = calcDieta(pf);
   const protTxt = pf('meta_proteina_g') || '';
   const protMeta = Math.max(...(String(protTxt).match(/\d+/g) || ['0']).map(Number));
   const plano = T('Refeicoes_Plano').filter(r => B(r.ativo) || r.ativo === '').sort((a, b) => String(a.horario).localeCompare(String(b.horario)));
@@ -1015,15 +1028,32 @@ function vPerfil() {
   const foto = pf('foto_url');
   const campo = (k, rot, ph = '', tipo = 'text', im = '') => `<div><label class="f">${rot}</label><input name="${k}" type="${tipo}" ${im ? `inputmode="${im}"` : ''} placeholder="${e(ph)}" value="${v(k)}"></div>`;
   const ult = T('Medidas').slice().sort((a, b) => String(b.data).localeCompare(String(a.data))).slice(0, 5);
+  const d = calcDieta(pf);
+  const nivel = String(pf('nivel_atividade') || 'leve').toLowerCase();
+  const niveis = [['sedentário', 'Parada'], ['leve (1 a 3x por semana)', 'Leve'], ['moderado (3 a 5x por semana)', 'Média'], ['intenso (6 a 7x por semana)', 'Intensa']];
+  const altura = emCm(pf('altura_cm')) || '';
   return topo('Perfil', { voltar: true }) + `<form id="fPerfil" onsubmit="return false">
   <div style="text-align:center;margin:6px 0 10px"><label style="display:inline-block;cursor:pointer"><div class="avatar" style="width:96px;height:96px;font-size:30px;margin:0 auto">${foto ? `<img data-img="${e(foto)}" alt="">` : '📷'}</div>
    <input type="file" accept="image/*" hidden data-on="fotoPerfil"><div class="xs mut" style="margin-top:6px">trocar foto</div></label></div>
   ${campo('nome', 'Nome')}${campo('missao', 'Frase ou missão', 'O que te move?')}
-  <div class="grid2">${campo('idade', 'Idade', '', 'text', 'numeric')}<div><label class="f">Sexo</label><select name="sexo"><option value="F" ${pf('sexo') !== 'M' ? 'selected' : ''}>Feminino</option><option value="M" ${pf('sexo') === 'M' ? 'selected' : ''}>Masculino</option></select></div>
-  ${campo('altura_cm', 'Altura (cm)', '', 'text', 'numeric')}${campo('peso_kg', 'Peso (kg)', '', 'text', 'decimal')}</div>
-  <label class="f">Nível de atividade</label><select name="nivel_atividade">${['sedentário', 'leve (1 a 3x por semana)', 'moderado (3 a 5x por semana)', 'intenso (6 a 7x por semana)'].map(o => `<option ${String(pf('nivel_atividade')).startsWith(o.split(' ')[0]) ? 'selected' : ''}>${o}</option>`).join('')}</select>
-  ${campo('alergias', 'Alergias', 'Ex.: camarão, lactose…')}${campo('preferencias', 'Preferências alimentares', 'O que ama, o que não come…')}${campo('objetivo', 'Objetivo')}
-  <div class="grid2">${campo('meta_kcal', 'Meta kcal', '', 'text', 'numeric')}${campo('meta_proteina_g', 'Proteína (g)', '140-150')}</div>${campo('meta_agua_l', 'Água por dia (L)', '3', 'text', 'decimal')}
+  <div class="lbl">Dados pra dieta</div><div class="card">
+   <div class="grid2">${campo('peso_kg', 'Peso (kg)', '', 'text', 'decimal')}<div><label class="f">Altura (cm)</label><input name="altura_cm" inputmode="decimal" placeholder="170" value="${e(altura)}"></div>
+   ${campo('idade', 'Idade', '', 'text', 'numeric')}<div><label class="f">Sexo</label><select name="sexo"><option value="F" ${pf('sexo') !== 'M' ? 'selected' : ''}>Feminino</option><option value="M" ${pf('sexo') === 'M' ? 'selected' : ''}>Masculino</option></select></div></div>
+   <label class="f">Atividade no dia a dia</label>${picks('nivel_atividade', niveis, (niveis.find(n => nivel.startsWith(n[0].split(' ')[0])) || niveis[1])[0])}
+   <label class="f">O que você quer</label>${picks('objetivo_dieta', OBJ_DIETA.map(o => [o[0], o[1]]), d.obj[0])}</div>
+  <div class="lbl">Seu objetivo, com suas palavras</div><div class="card">
+   <label class="f" style="margin-top:0">Conta o que você quer, sua rotina e o que gosta de comer</label><textarea name="objetivo" placeholder="Ex.: quero emagrecer mas ganhar perna. Treino às 5h, almoço marmita.">${v('objetivo')}</textarea>
+   ${campo('alergias', 'Alergias', 'Ex.: camarão, lactose…')}${campo('preferencias', 'Preferências alimentares', 'O que ama, o que não come…')}
+   <div style="height:14px"></div><button type="button" class="btn ghost full" data-act="pedirDieta">Pedir dieta ao Claude</button></div>
+  <div class="sum3" style="grid-template-columns:1fr 1fr;margin-top:14px"><div><span>🔒 Basal calculado</span><b id="dBasal"></b><span>o corpo parado (kcal)</span></div><div><span>🔒 Gasto do dia</span><b id="dGasto"></b><span>basal + atividade (kcal)</span></div></div>
+  <p class="xs mut">Calculado na hora pela fórmula de Mifflin-St Jeor. Não dá pra editar.</p>
+  <div class="lbl">Meta</div><div class="card">
+   <div class="row"><span class="sp sm mut" id="dObj"></span><b id="dOrient"></b></div>
+   <input type="hidden" name="meta_seguir" value="${d.seguir ? '1' : '0'}">
+   <label class="row" style="margin-top:12px"><input type="checkbox" id="dSeguir" ${d.seguir ? 'checked' : ''}><span class="sp">Seguir orientação<br><span class="xs mut">A meta se atualiza sozinha.</span></span></label>
+   <div id="dPropria">${campo('meta_kcal', 'Minha meta (kcal por dia)', '', 'text', 'numeric')}</div>
+   <div class="row" style="margin-top:12px"><b class="sp">Sua meta</b><b id="dMeta" style="color:var(--acc);font-size:20px"></b></div></div>
+  <div class="grid2">${campo('meta_proteina_g', 'Proteína (g)', '140-150')}${campo('meta_agua_l', 'Água por dia (L)', '3', 'text', 'decimal')}</div>
   <div style="height:14px"></div><button class="btn full" data-act="salvarPerfil">Salvar perfil</button></form>
   <div class="lbl">Peso</div><div class="card"><div class="row"><input id="pesoHoje" inputmode="decimal" placeholder="Peso de hoje (kg)"><button class="btn sm" data-act="pesoHoje">Registrar</button></div>
   ${ult.length ? `<div class="list" style="margin-top:8px">${ult.map(m => `<div class="li sm"><span class="sp mut">${dm(m.data)}/${String(m.data).slice(2, 4)}</span><b>${e(m.peso_kg)} kg</b></div>`).join('')}</div>` : ''}</div>`;
@@ -1293,6 +1323,19 @@ const fundoCss = (tema, cor) => FUNDOS.some(f => f[0] && f[0] === tema)
   ? `linear-gradient(90deg,rgba(20,18,19,.95) 10%,rgba(20,18,19,.72) 45%,rgba(20,18,19,0) 85%),url(fundos/${tema}.jpg)`
   : `linear-gradient(90deg,#141213 12%,color-mix(in srgb,${cor} 45%,#141213) 55%,${cor})`;
 const barraCss = cor => `linear-gradient(90deg,color-mix(in srgb,${cor} 55%,#000),color-mix(in srgb,${cor} 85%,#fff))`;
+function pintaDieta() {
+  const f = $('#fPerfil'); if (!f) return;
+  const c = f.querySelector('#dSeguir'); f.querySelector('[name=meta_seguir]').value = c.checked ? '1' : '0';
+  const d = calcDieta(k => (f.querySelector(`[name="${k}"]`) || {}).value);
+  const kc = n => n ? '≈ ' + n.toLocaleString('pt-BR') : '–';
+  f.querySelector('#dBasal').textContent = kc(d.basal);
+  f.querySelector('#dGasto').textContent = kc(d.gasto);
+  f.querySelector('#dObj').textContent = 'Orientação pra ' + d.obj[3];
+  f.querySelector('#dOrient').textContent = d.orient ? kc(d.orient) + ' kcal' : '–';
+  f.querySelector('#dMeta').textContent = d.meta ? (d.seguir ? kc(d.meta) : d.meta.toLocaleString('pt-BR')) + ' kcal' : '–';
+  f.querySelector('#dPropria').style.display = d.seguir ? 'none' : '';
+}
+['input', 'change', 'click'].forEach(t => document.addEventListener(t, ev => { if (ev.target.closest && ev.target.closest('#fPerfil')) setTimeout(pintaDieta); }));
 const formDados = () => Object.fromEntries(new FormData($('.sheet form') || $('#fPerfil')));
 function mostrarSe(nome, valor) { $$(`[data-se="${nome}"]`).forEach(el => { el.style.display = el.dataset.v.split(',').includes(valor) ? '' : 'none'; }); }
 
@@ -1695,12 +1738,20 @@ const ACT = {
   apagarProjeto: d => folha(`<h2>Apagar de vez?</h2><p class="mut">Não dá pra desfazer.</p><button class="btn danger full" data-act="apagarProjetoOk" data-id="${e(d.id)}">Apagar</button>`),
   apagarProjetoOk: d => { apagarProjetoDeVez(T('Projetos').find(x => x.id === d.id)); fecharTudo(); render(); },
 
+  pedirDieta: () => {
+    const f = formDados(), d = calcDieta(k => f[k]);
+    const txt = `Monte um plano alimentar pra mim. Peso ${f.peso_kg} kg, altura ${emCm(f.altura_cm)} cm, ${f.idade} anos, sexo ${f.sexo === 'M' ? 'masculino' : 'feminino'}, atividade ${f.nivel_atividade}. Quero ${d.obj[3]}. Meta: ${d.meta} kcal, proteína ${f.meta_proteina_g || '-'} g, água ${f.meta_agua_l || '3'} L. Objetivo: ${f.objetivo || '-'}. Alergias: ${f.alergias || 'nenhuma informada'}. Preferências: ${f.preferencias || '-'}.`;
+    navigator.clipboard.writeText(txt).then(() => toast('Pedido copiado. Cole no Claude.'), () => folha(`<h2>Copie o pedido</h2><textarea readonly>${e(txt)}</textarea>`));
+  },
   salvarPerfil: () => {
     const f = formDados();
+    f.altura_cm = emCm(f.altura_cm) || '';
+    const d = calcDieta(k => f[k]);
+    if (d.seguir && d.meta) f.meta_kcal = d.meta;
     Object.entries(f).forEach(([k, v]) => { if (String(pf(k)) !== String(v)) setPf(k, v); });
     toast('Perfil salvo'); render();
   },
-  pesoHoje: () => { const v = num($('#pesoHoje').value); if (!v) return; put('Medidas', { data: today(), peso_kg: v }); setPf('peso_kg', v); toast('Peso registrado'); render(); },
+  pesoHoje: () => { const v = num($('#pesoHoje').value); if (!v) return; put('Medidas', { data: today(), peso_kg: v }); setPf('peso_kg', v); const d = calcDieta(pf); if (d.seguir && d.meta) setPf('meta_kcal', d.meta); toast('Peso registrado'); render(); },
   paleta: d => {
     setCfg('paleta', d.v);
     if (PALETAS[d.v]) { const p = PALETAS[d.v]; setCfg('cor_fundo', p[1]); setCfg('cor_principal', p[2]); setCfg('cor_destaque', p[3]); }
@@ -1969,7 +2020,7 @@ function render() {
   app.innerHTML = v(a ? decodeURIComponent(a) : a, b);
   const nav = document.querySelector('body > nav.bn'); const html = navBar(VIEWS[r] ? location.hash.replace(/^#\/?/, '') : 'inicio');
   if (nav) nav.outerHTML = html; else document.body.insertAdjacentHTML('beforeend', html);
-  hidratar(); statusSync();
+  pintaDieta(); hidratar(); statusSync();
 }
 /* ---------- início ---------- */
 (function iniciar() {
