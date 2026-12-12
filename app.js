@@ -600,12 +600,11 @@ async function fotoAutor(n) {
 }
 function cardFrase(f, widget) {
   const n = nomeAutor(f.autor), obra = obraAutor(f.autor), ch = chaveAutor(f.autor);
-  return `<div class="card frase">
+  return `<div class="card frase"><div class="foto" data-autor="${e(n)}"></div>
   <div class="autor"><i></i>${e(n || 'Frase do dia')}</div><q>${e(f.texto)}</q>
   ${obra || f.tema ? `<div class="obra">${e(obra || nomeTema(f.tema))}</div>` : ''}
-  ${ch ? `<button class="info" data-act="sobreAutor" data-a="${e(f.autor || '')}" aria-label="Descubra mais sobre o autor"><b>!</b><span>Descubra mais sobre o autor</span></button>` : ''}
   <div class="acoes">${f.id ? `<button class="btn sm ghost" data-act="favFrase" data-id="${e(f.id)}">${B(f.favorita) ? '♥' : '♡'}</button>` : ''}
-  <button class="btn sm ghost" data-act="outraFrase">Outra frase</button>${widget ? `<a class="btn sm ghost" href="./" target="_blank">App</a>` : ''}</div></div>`;
+  <button class="btn sm ghost" data-act="outraFrase">Outra frase</button>${ch ? `<button class="btn sm ghost sobre" data-act="sobreAutor" data-a="${e(f.autor || '')}" aria-label="Descubra mais sobre o autor" title="Descubra mais sobre o autor">?</button>` : ''}${semFoto(n) ? '' : `<button class="btn sm ghost" data-act="trocarFotoAutor" data-v="${e(n)}" aria-label="Trocar a foto do autor">📷</button>`}${widget ? `<a class="btn sm ghost" href="./" target="_blank">App</a>` : ''}</div></div>`;
 }
 function prog(f, t) {
   return `<div class="prog"><b>${f} de ${t}</b><span class="mut sm">feitos hoje</span><div class="bar"><i style="width:${t ? Math.round(f / t * 100) : 0}%"></i></div></div>`;
