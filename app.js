@@ -711,7 +711,7 @@ function vCaixinhas() {
     return `<div class="card"><div class="row"><div class="tile" style="border-color:${e(cor)};background:${tint(cor)}">${e(c.emoji || '💰')}</div>
     <div class="sp"><b>${e(c.nome)}</b><div class="xs mut">${brl(c.guardado)}${num(c.meta_valor) ? ' de ' + brl(c.meta_valor) : ''}${c.prazo ? ' · até ' + dm(c.prazo) + '/' + String(c.prazo).slice(2, 4) : ''}</div></div>
     <button class="btn sm" data-act="guardar" data-id="${e(c.id)}">+ / −</button></div>
-    ${num(c.meta_valor) ? `<div class="bar" style="margin-top:12px"><i style="width:${Math.min(100, p)}%;background:${e(cor)}"></i></div>` : ''}
+    ${num(c.meta_valor) ? `<div class="bar" style="margin-top:12px"><i style="width:${Math.min(100, p)}%;background:${e(barraCss(cor))}"></i></div>` : ''}
     <div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="editCaixinha" data-id="${e(c.id)}">Editar</button><span class="sp"></span><button class="btn sm danger" data-act="tirarCaixinha" data-id="${e(c.id)}">Excluir</button></div></div>`;
   }).join('') : vazio('Nenhuma caixinha ainda. Crie uma ou me fale no Claude.')) +
     `<button class="btn ghost full" data-act="editCaixinha">+ Nova caixinha</button>`;
@@ -903,9 +903,10 @@ function wSonho(id) {
   const cx = T('Fin_Caixinhas'), c = cx.find(x => x.id === id) || cx[0];
   if (!c) return wVazio('Crie uma caixinha em Finanças › Caixinhas.');
   const cor = c.cor || corDe(c.id), meta = num(c.meta_valor), g = num(c.guardado), p = meta ? Math.min(100, Math.round(g / meta * 100)) : 0;
-  return `<a class="card wd" href="./#/caixinhas" target="_blank"><div class="row"><div class="tile" style="border-color:${e(cor)};background:${tint(cor)}">${e(c.emoji || '💰')}</div>
-  <div class="sp"><div class="wl">Meu sonho</div><b>${e(c.nome)}</b></div>${meta ? `<div class="wbig" style="color:${e(cor)}">${p}%</div>` : ''}</div>
-  ${meta ? `<div class="bar" style="margin-top:12px"><i style="width:${p}%;background:${e(cor)}"></i></div>` : ''}<div class="xs mut" style="margin-top:6px">${brl(g)}${meta ? ' de ' + brl(meta) : ' guardados'}</div></a>`;
+  const fundo = fundoCss(String(cfg('fundo|' + c.id) || ''), cor);
+  return `<a class="card wd sonho" href="./#/caixinhas" target="_blank" style="background-image:${e(fundo)}"><div class="row"><div class="tile" style="border-color:${e(cor)};background:#141213">${e(c.emoji || '💰')}</div>
+  <div class="sp"><div class="wl">Meu sonho</div><b>${e(c.nome)}</b></div>${meta ? `<div class="wbig contorno">${p}%</div>` : ''}</div>
+  ${meta ? `<div class="bar" style="margin-top:12px;background:rgba(0,0,0,.65)"><i style="width:${p}%;background:${e(barraCss(cor))}"></i></div>` : ''}<div class="xs" style="margin-top:6px">${brl(g)}${meta ? ' de ' + brl(meta) : ' guardados'}</div></a>`;
 }
 function wHabitos() {
   const hoje = today(), habs = habitosAtivos().filter(h => doDia(h, hoje) || feito(h.id, hoje)), nf = habs.filter(h => feito(h.id, hoje)).length;
@@ -1051,6 +1052,12 @@ function fecharTudo() {
 const picks = (nome, opts, atual, extra = '') => `<input type="hidden" name="${nome}" value="${e(atual ?? '')}"><div class="chips" data-grupo="${nome}">${opts.map(([v, t, cor]) => `<button type="button" class="chip ${String(atual) === String(v) ? 'on' : ''}" data-act="pick" data-n="${nome}" data-v="${e(v)}" ${extra}>${cor ? `<i style="background:${e(cor)}"></i>` : ''}${t}</button>`).join('')}</div>`;
 const corPicks = (atual) => `<input type="hidden" name="cor" value="${e(atual)}"><div class="chips" data-grupo="cor">${VIVID.map(c => `<button type="button" class="swatch ${atual === c ? 'on' : ''}" style="background:${c}" data-act="pick" data-n="cor" data-v="${c}"></button>`).join('')}</div>`;
 const emojiPicks = (atual) => `<input type="hidden" name="emoji" value="${e(atual)}"><div class="emo" data-grupo="emoji">${EMOJIS.map(x => `<button type="button" class="${atual === x ? 'on' : ''}" data-act="pick" data-n="emoji" data-v="${x}">${x}</button>`).join('')}</div>`;
+const FUNDOS = [['', 'Padrão'], ['viagem', 'Viagem'], ['dinheiro', 'Dinheiro'], ['namorada', 'Namorada'], ['casamento', 'Casamento'], ['carro', 'Carro'], ['casa', 'Casa'], ['estudo', 'Estudo']];
+const fundoPicks = (atual, cor) => `<input type="hidden" name="fundo" value="${e(atual)}"><div class="fundos" data-grupo="fundo">${FUNDOS.map(([v, n]) => `<button type="button" class="${atual === v ? 'on' : ''}" data-act="pick" data-n="fundo" data-v="${v}" style="background-image:${v ? `url(fundos/${v}.jpg)` : `linear-gradient(90deg,#141213 10%,${e(cor)})`}"><b>${n}</b></button>`).join('')}</div>`;
+const fundoCss = (tema, cor) => FUNDOS.some(f => f[0] && f[0] === tema)
+  ? `linear-gradient(90deg,rgba(20,18,19,.95) 10%,rgba(20,18,19,.72) 45%,rgba(20,18,19,0) 85%),url(fundos/${tema}.jpg)`
+  : `linear-gradient(90deg,#141213 12%,color-mix(in srgb,${cor} 45%,#141213) 55%,${cor})`;
+const barraCss = cor => `linear-gradient(90deg,color-mix(in srgb,${cor} 55%,#000),color-mix(in srgb,${cor} 85%,#fff))`;
 const formDados = () => Object.fromEntries(new FormData($('.sheet form') || $('#fPerfil')));
 function mostrarSe(nome, valor) { $$(`[data-se="${nome}"]`).forEach(el => { el.style.display = el.dataset.v.split(',').includes(valor) ? '' : 'none'; }); }
 
@@ -1297,13 +1304,15 @@ const ACT = {
     const c = (d && d.id && T('Fin_Caixinhas').find(x => x.id === d.id)) || { cor: VIVID[T('Fin_Caixinhas').length % 8], emoji: '💰' };
     folha(`<h2>${c.id ? 'Editar caixinha' : 'Nova caixinha'}</h2><form onsubmit="return false"><label class="f">Nome</label><input name="nome" value="${e(c.nome || '')}" required>
     <div class="grid2"><div><label class="f">Meta (R$)</label><input name="meta_valor" inputmode="decimal" value="${e(c.meta_valor || '')}"></div><div><label class="f">Até quando</label><input type="date" name="prazo" value="${e(c.prazo || '')}"></div></div>
-    <label class="f">Ícone</label>${emojiPicks(c.emoji)}<label class="f">Cor</label>${corPicks(c.cor)}
+    <label class="f">Ícone</label>${emojiPicks(c.emoji)}<label class="f">Cor</label>${corPicks(c.cor)}<label class="f">Fundo do widget</label>${fundoPicks(c.id ? String(cfg('fundo|' + c.id) || '') : '', c.cor || corDe(c.id))}
     <div style="height:16px"></div><button class="btn full" data-act="salvarCaixinha" data-id="${e(c.id || '')}">Salvar</button></form>`);
   },
   salvarCaixinha: d => {
     const f = formDados(); if (!f.nome.trim()) return;
     const base = d.id ? T('Fin_Caixinhas').find(x => x.id === d.id) : { id: uid('c'), guardado: 0, criado_em: today() };
-    put('Fin_Caixinhas', Object.assign({}, base, { nome: f.nome.trim(), meta_valor: num(f.meta_valor) || '', prazo: f.prazo, emoji: f.emoji, cor: f.cor })); fecharTudo(); render();
+    put('Fin_Caixinhas', Object.assign({}, base, { nome: f.nome.trim(), meta_valor: num(f.meta_valor) || '', prazo: f.prazo, emoji: f.emoji, cor: f.cor }));
+    const cid = base.id; if ((f.fundo || '') !== String(cfg('fundo|' + cid) || '')) setCfg('fundo|' + cid, f.fundo || '');
+    fecharTudo(); render();
   },
   guardar: d => folha(`<h2>Mexer na caixinha</h2><form onsubmit="return false"><label class="f">Valor (R$)</label><input name="v" inputmode="decimal" required>
     <div style="height:14px"></div><div class="grid2"><button class="btn" data-act="guardarOk" data-id="${e(d.id)}" data-n="1">Guardar</button><button class="btn ghost" data-act="guardarOk" data-id="${e(d.id)}" data-n="-1">Tirar</button></div></form>`),

@@ -1,6 +1,6 @@
 // M.S – Melhor de Si · deixa o app abrir sem internet
-const VERSAO = 'ms-v9';
-const ARQUIVOS = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
+const VERSAO = 'ms-v10';
+const ARQUIVOS = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'fundos/viagem.jpg', 'fundos/dinheiro.jpg', 'fundos/namorada.jpg', 'fundos/casamento.jpg', 'fundos/carro.jpg', 'fundos/casa.jpg', 'fundos/estudo.jpg'];
 
 self.addEventListener('install', ev => {
   ev.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
