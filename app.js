@@ -820,7 +820,6 @@ function roscaSvg(m, cats, tot, toque) {
     acc += len; return s;
   }).join('');
   return `<svg class="rosca" viewBox="0 0 260 260" role="img" aria-label="Despesas de ${mesTitulo(m)}: ${brl(tot)}">
-  ${toque ? '' : '<circle cx="130" cy="130" r="128" fill="#141213"/>'}
   <g transform="rotate(-90 130 130)"><circle cx="130" cy="130" r="100" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="34"/>${arcos}</g>
   <g class="meio">${roscaMeio(mesTitulo(m), brl(tot), 'Despesas')}</g></svg>`;
 }
@@ -1207,7 +1206,7 @@ function wGastos() {
   const tot = S.reduce((s, l) => s + num(l.valor), 0), pc = {};
   S.forEach(l => { const c = l.categoria || 'Outros'; pc[c] = (pc[c] || 0) + num(l.valor); });
   const cats = Object.entries(pc).sort((a, b) => b[1] - a[1]);
-  return `<a class="card wd wrosca" href="./#/financas" target="_blank">${roscaSvg(m, cats, tot, false)}</a>`;
+  return `<a class="wd wrosca" href="./#/financas" target="_blank">${roscaSvg(m, cats, tot, false)}</a>`;
 }
 function wSonho(id) {
   const cx = T('Fin_Caixinhas'), c = cx.find(x => x.id === id) || cx[0];
