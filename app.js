@@ -993,7 +993,8 @@ function vWidgets() {
   <li>Baixe e instale o <b style="color:var(--tx)">Melhor de Si Widgets</b> (só uma vez)</li><li>Toque em <b style="color:var(--tx)">Conectar</b> aqui embaixo</li><li>No app, toque no widget que quiser pra pôr na tela</li></ol>
   <div class="row" style="gap:8px"><a class="btn ghost sp" href="${APK_URL}">Baixar app</a>${c.url ? `<a class="btn sp" href="${e(conectar)}">Conectar</a>` : ''}</div>
   ${c.url ? '' : '<p class="xs mut" style="margin:10px 0 0">Conecte a planilha em Configurações primeiro.</p>'}
-  <p class="xs mut" style="margin:10px 0 0">O botão Conectar leva sua chave pro app. Só use no seu celular.</p></div>
+  ${c.url ? '<button class="btn ghost full" style="margin-top:8px" data-act="copiarChave">Copiar chave</button>' : ''}
+  <p class="xs mut" style="margin:10px 0 0">Se Conectar não abrir, copie a chave e cole no app de widgets. Ela dá acesso aos seus dados: não mande pra ninguém.</p></div>
   ${WIDGETS.map(([w, nome, tam, desc, tipo]) => {
     const id = tipo ? String(cfg('w_' + w) || '') : '';
     return `<div class="lbl">${nome} <span class="mut sm">${tam}</span></div><div class="wprev">${widget(w, id)}</div>
@@ -1139,6 +1140,10 @@ const ACT = {
   },
   impSalvar: d => { if (!d.v) return toast('Escolhe uma categoria'); setCfg('imp|' + d.d + '|' + d.id, JSON.stringify({ t: d.tipo, c: d.v })); fecharTudo(); render(); toast('Imprevisto registrado'); },
   impTirar: d => { apaga('Config', { chave: 'imp|' + d.d + '|' + d.id }); fecharTudo(); render(); },
+  copiarChave: () => {
+    const c = conn(), chave = `melhordesi://conectar?u=${encodeURIComponent(c.url || '')}&k=${encodeURIComponent(c.k || '')}`;
+    navigator.clipboard.writeText(chave).then(() => toast('Chave copiada. Cole no app de widgets.'), () => toast('Não deu pra copiar.'));
+  },
   anaPer: d => { ST.anaPer = d.v; render(); },
   menu: abrirMenu,
   fechar: fecharTudo,

@@ -1,5 +1,5 @@
 // M.S – Melhor de Si · deixa o app abrir sem internet
-const VERSAO = 'ms-v7';
+const VERSAO = 'ms-v8';
 const ARQUIVOS = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', ev => {
