@@ -129,7 +129,7 @@ const setPf = (k, v) => put('Perfil', { campo: k, valor: v });
 
 /* ---------- sincronização ---------- */
 const conn = () => { try { return JSON.parse(localStorage.getItem(LSC)) || {}; } catch (err) { return {}; } };
-let sincronizando = false, timerSync = null, renderPendente = false;
+let sincronizando = false, sincronizou = false, timerSync = null, renderPendente = false;
 function agendarSync() { clearTimeout(timerSync); timerSync = setTimeout(sync, 1500); statusSync(); }
 async function sync() {
   const c = conn();
@@ -150,7 +150,7 @@ async function sync() {
     DB.t = j.dados || DB.t;
     DB.agenda = j.agenda || DB.agenda || [];
     DB.outbox.forEach(aplicaLocal);
-    DB.meta.ultima = Date.now(); DB.meta.erro = '';
+    DB.meta.ultima = Date.now(); DB.meta.erro = ''; sincronizou = true;
     salvar();
     manutencao();
     sincronizando = false;
@@ -350,7 +350,7 @@ function bancos() {
 }
 // Troca as categorias antigas pelas novas, uma vez só (depois de já ter baixado a planilha).
 function migrarCategorias() {
-  if (cfg('cats_v') === '2' || (conn().url && !DB.meta.ultima)) return;
+  if (cfg('cats_v') === '2' || (conn().url && !sincronizou)) return;
   const antigas = T('Fin_Categorias').slice();
   CAT_PADRAO.forEach(([nome, cor, , tipo], i) => {
     const x = acha('Fin_Categorias', nome);
