@@ -781,15 +781,12 @@ function vFinancas() {
   const fatias = cats.map(([c, v]) => { const p = sai ? v / sai * 100 : 0; const s = `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${e(corCat(c))}" stroke-width="6" pathLength="100" stroke-dasharray="${p.toFixed(2)} ${(100 - p).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}"/>`; acc += p; return s; }).join('');
   const limites = T('Fin_Categorias').filter(c => num(c.limite_mensal) > 0 && c.tipo !== 'entrada');
   const meses = [0, 1, 2].map(i => mesAdd(m, i)), porMes = meses.map(mm => mm === m ? L : lancsDoMes(mm));
-  const doBanco = nome => l => (l.cartao || '') === nome;
-  const nomes = bancos().map(b => b[0]);
-  porMes.forEach(x => x.forEach(l => { const n = l.cartao || ''; if (!nomes.includes(n)) nomes.push(n); }));
-  const porBanco = nomes.map(n => {
-    const c = T('Fin_Cartoes').find(x => x.nome === n) || {};
-    const gastos = porMes.map(x => x.filter(doBanco(n)).filter(l => l.tipo !== 'entrada').reduce((s, l) => s + num(l.valor), 0));
-    const entrou = L.filter(doBanco(n)).filter(l => l.tipo === 'entrada').reduce((s, l) => s + num(l.valor), 0);
-    return { nome: n || 'Sem banco', cor: c.cor || '#8E8A86', venc: c.dia_vencimento, gastos, entrou, mostra: T('Fin_Cartoes').some(x => x.nome === n) || entrou || gastos.some(v => v) };
-  }).filter(x => x.mostra);
+  const nomes = cartoesAtivos().map(c => c.nome);
+  porMes.forEach(x => x.forEach(l => { if (l.tipo !== 'entrada' && l.cartao && !nomes.includes(l.cartao)) nomes.push(l.cartao); }));
+  const grupos = nomes.filter(n => !solto(n)).map(n => cartaoHtml(n, m, meses, porMes)).join('');
+  const carteira = saidas.filter(l => solto(l.cartao)), entradas = L.filter(l => l.tipo === 'entrada');
+  const lista = (titulo, itens, nada) => `<div class="lbl">${titulo} <span class="mut sm">${brl(itens.reduce((s, l) => s + num(l.valor), 0))}</span></div>
+  <div class="card list">${itens.length ? itens.map(linhaLanc).join('') : `<div class="empty">${nada}</div>`}</div>`;
   const prox = proximasContas();
   return topo('Finanças') + `
   <div class="mes"><button class="ibtn" data-act="finMes" data-n="-1">‹</button><b>${mesNome(m)}</b><button class="ibtn" data-act="finMes" data-n="1">›</button></div>
@@ -802,20 +799,83 @@ function vFinancas() {
     return `<div style="margin-bottom:12px"><div class="row sm"><i style="width:9px;height:9px;border-radius:50%;background:${e(c.cor)}"></i><b class="sp">${e(c.nome)}</b><span class="${p >= 100 ? 'neg' : p >= 80 ? '' : 'mut'}">${brl(g)} de ${brl(c.limite_mensal)}</span></div>
     <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, p)}%;background:${p >= 100 ? '#FF4D5E' : e(c.cor)}"></i></div></div>`;
   }).join('')}</div>` : ''}
-  <div class="lbl">Por banco <a href="#/cartoes">editar</a></div>
-  ${porBanco.map(c => `<div class="card cart" style="border-left-color:${e(c.cor)}"><div class="row"><b class="sp">${e(c.nome)}</b>${c.venc ? `<span class="xs mut">vence dia ${e(c.venc)}</span>` : ''}</div>
-   <div class="row sm" style="margin-top:8px">${meses.map((mm, i) => `<div class="sp"><div class="xs mut">${MESES[+mm.slice(5) - 1].slice(0, 3)}</div><b>${brl(c.gastos[i])}</b></div>`).join('')}</div>
-   ${c.entrou ? `<div class="xs pos" style="margin-top:6px">Entrou ${brl(c.entrou)}</div>` : ''}</div>`).join('')}
+  <div class="lbl">Cartões <a href="#/cartoes">editar</a></div>
+  ${grupos || vazio('Nenhum cartão.')}
+  ${lista('Carteira', carteira, 'Nada na carteira neste mês.')}
+  ${lista('Entradas', entradas, 'Nenhuma entrada neste mês.')}
   ${prox.length ? `<div class="lbl">Próximas contas <a href="#/contas">contas fixas</a></div><div class="card list">${prox.map(p => `<div class="li"><div class="tile" style="width:40px;height:40px;font-size:13px;border-color:${e(corCat(p.categoria))};background:${tint(corCat(p.categoria))}">${dm(p.data)}</div>
     <div class="sp"><b>${e(p.descricao)}</b><div class="xs mut">${e(p.tag)}</div></div><b class="${p.tipo === 'entrada' ? 'pos' : ''}">${brl(p.valor)}</b></div>`).join('')}</div>` : ''}
-  <div class="lbl">Lançamentos <span class="mut sm">${L.length}</span></div>
-  <div class="card list">${L.length ? L.map(l => `<div class="li" data-act="verLanc" data-id="${e(l.id)}"><i style="width:10px;height:10px;border-radius:50%;background:${e(corCat(l.categoria))};flex:none"></i>
-    <div class="sp" style="min-width:0"><b>${e(l.descricao || l.categoria)}</b><div class="xs mut">${dm(l.data)} · ${e(l.categoria || '')}${subDe(l) ? ' › ' + e(subDe(l)) : ''}${l.cartao ? ' · ' + e(l.cartao) : ''}</div><div class="xs" style="color:${situacao(l)[1]}">● ${situacao(l)[0]}</div></div>
-    <b class="${l.tipo === 'entrada' ? 'pos' : 'neg'}" style="white-space:nowrap">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</b>
-    <button class="ck pg ${pago(l.id) ? 'on' : ''}" data-act="pagar" data-id="${e(l.id)}" aria-label="${l.tipo === 'entrada' ? 'Marcar recebido' : 'Marcar pago'}">✓</button></div>`).join('') : '<div class="empty">Nada lançado neste mês.</div>'}</div>
   <div class="grid2" style="margin-top:4px"><a class="btn ghost" href="#/categorias">Categorias</a><a class="btn ghost" href="#/caixinhas">Caixinhas</a><a class="btn ghost" href="#/contas">Contas fixas</a><a class="btn ghost" href="#/cartoes">Cartões</a></div>
   <button class="fab" data-act="novoLanc" aria-label="Novo lançamento">+</button><div style="height:20px"></div>`;
 }
+// sem cartão (ou Carteira) é pago um por um
+const solto = nome => !nome || nome === 'Carteira';
+const rotuloCat = l => (l.categoria || '') + (subDe(l) ? ' › ' + subDe(l) : '');
+const linhaLanc = l => `<div class="li arrasta" data-act="verLanc" data-id="${e(l.id)}" data-pagar="${e(l.id)}"><i style="width:10px;height:10px;border-radius:50%;background:${e(corCat(l.categoria))};flex:none"></i>
+  <div class="sp" style="min-width:0"><b>${e(l.descricao || l.categoria)}</b><div class="xs mut">${dm(l.data)} · ${e(rotuloCat(l))}${l.tipo === 'entrada' && l.cartao ? ' · ' + e(l.cartao) : ''}</div><div class="xs" style="color:${situacao(l)[1]}">● ${situacao(l)[0]}</div></div>
+  <b class="${l.tipo === 'entrada' ? 'pos' : 'neg'}" style="white-space:nowrap">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</b>
+  <button class="ck pg ${pago(l.id) ? 'on' : ''}" data-act="pagar" data-id="${e(l.id)}" aria-label="${l.tipo === 'entrada' ? 'Marcar recebido' : 'Marcar pago'}">✓</button></div>`;
+const doCartao = (lista, nome) => lista.filter(l => l.tipo !== 'entrada' && l.cartao === nome);
+function cartaoHtml(nome, m, meses, porMes) {
+  const c = T('Fin_Cartoes').find(x => x.nome === nome) || {};
+  const itens = doCartao(porMes[0], nome), soma = x => x.reduce((s, l) => s + num(l.valor), 0);
+  const total = soma(itens), falta = soma(itens.filter(l => !pago(l.id))), quitado = itens.length > 0 && itens.every(l => pago(l.id));
+  const vence = num(c.dia_vencimento) ? m + '-' + pad(Math.min(num(c.dia_vencimento), +fimMes(m).slice(8))) : fimMes(m);
+  const [txt, cor] = quitado ? ['Pago', 'var(--pos)'] : vence < today() ? ['Atrasado', 'var(--neg)'] : ['Não pago', '#FFB703'];
+  const aberto = !!(ST.cartAberto || {})[nome];
+  return `<div class="card cart arrasta" data-cartao="${e(nome)}" style="border-left-color:${e(c.cor || '#888')}">
+  <div class="row" data-act="cartAbrir" data-v="${e(nome)}" style="gap:12px"><div class="sp" style="min-width:0"><b>${e(nome)}</b> <span class="mut">${aberto ? '▾' : '▸'}</span>
+    <div class="xs mut">${c.dia_vencimento ? 'vence dia ' + e(c.dia_vencimento) + ' · ' : ''}${plural(itens.length, 'cobrança', 'cobranças')}</div>
+    ${itens.length ? `<div class="xs" style="color:${cor}">● ${txt}${!quitado && falta < total ? ' · falta ' + brl(falta) : ''}</div>` : ''}</div>
+   <b style="white-space:nowrap">${brl(total)}</b>${itens.length ? `<button class="ck pg ${quitado ? 'on' : ''}" data-act="pagarCartao" data-v="${e(nome)}" aria-label="Marcar ${e(nome)} como pago">✓</button>` : ''}</div>
+  <div class="xs mut" style="margin-top:8px">${[1, 2].map(i => `${MESES[+meses[i].slice(5) - 1].slice(0, 3)} ${brl(soma(doCartao(porMes[i], nome)))}`).join(' · ')}</div>
+  ${aberto ? `<div class="list dentro">${itens.map(l => `<div class="li" data-act="verLanc" data-id="${e(l.id)}"><i style="width:8px;height:8px;border-radius:50%;background:${e(corCat(l.categoria))};flex:none"></i>
+     <div class="sp" style="min-width:0"><b class="sm">${e(l.descricao || l.categoria)}</b><div class="xs mut">${dm(l.data)} · ${e(rotuloCat(l))}</div></div>
+     <span class="sm" style="white-space:nowrap">${pago(l.id) ? '<span class="pos">✓</span> ' : ''}${brl(l.valor)}</span></div>`).join('') || '<div class="empty">Nada neste mês.</div>'}</div>
+   <button class="btn ghost full sm" data-act="novoNoCartao" data-v="${e(nome)}">+ Adicionar cobrança</button>` : ''}</div>`;
+}
+function quitarCartao(nome, desfazer) {
+  const itens = doCartao(lancsDoMes(ST.finMes || today().slice(0, 7)), nome); if (!itens.length) return;
+  const quitado = itens.every(l => pago(l.id));
+  if (quitado && !desfazer) return toast('Já está pago');
+  itens.forEach(l => {
+    if (quitado) return apaga('Config', { chave: 'pago|' + l.id });
+    if (!acha('Fin_Lancamentos', l.id)) put('Fin_Lancamentos', l);
+    if (!pago(l.id)) setCfg('pago|' + l.id, '1');
+  });
+  render(); toast(quitado ? nome + ': desmarcado' : nome + ' pago ✓');
+}
+
+/* arrastar da direita pra esquerda = marcar como pago */
+let arr = null, fimArrasto = -1000;
+document.addEventListener('touchstart', ev => {
+  const el = ev.target.closest && ev.target.closest('.arrasta');
+  arr = el && ev.touches.length === 1 ? { el, x: ev.touches[0].clientX, y: ev.touches[0].clientY, dx: 0, lado: null } : null;
+}, { passive: true });
+document.addEventListener('touchmove', ev => {
+  if (!arr) return;
+  const dx = ev.touches[0].clientX - arr.x, dy = ev.touches[0].clientY - arr.y;
+  if (arr.lado === null && Math.hypot(dx, dy) > 10) arr.lado = Math.abs(dx) > Math.abs(dy) * 1.4 && dx < 0;
+  if (!arr.lado) return;
+  arr.dx = Math.max(-120, Math.min(0, dx));
+  arr.el.style.transition = 'none'; arr.el.style.transform = `translateX(${arr.dx}px)`;
+  arr.el.classList.toggle('vai', arr.dx <= -80);
+}, { passive: true });
+function soltarArrasto(ev) {
+  const a = arr; arr = null; if (!a || !a.lado) return;
+  fimArrasto = performance.now();
+  a.el.style.transition = ''; a.el.style.transform = ''; a.el.classList.remove('vai');
+  if (ev.type !== 'touchend' || a.dx > -80) return;
+  if (a.el.dataset.cartao) return quitarCartao(a.el.dataset.cartao);
+  const id = a.el.dataset.pagar;
+  if (pago(id)) return toast('Já está marcado');
+  ACT.pagar({ id }); toast('Marcado ✓');
+}
+document.addEventListener('touchend', soltarArrasto);
+document.addEventListener('touchcancel', soltarArrasto);
+// o dedo que arrastou não conta como toque
+document.addEventListener('click', ev => { if (performance.now() - fimArrasto < 350) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+
 function proximasContas() {
   const de = addDays(today(), 1), ate = addDays(today(), 30), out = [];
   T('Fin_Recorrentes').filter(r => B(r.ativo)).forEach(r => ocorrencias(r, de, ate).forEach(d => {
@@ -1445,6 +1505,13 @@ const ACT = {
 
   finMes: d => { ST.finMes = mesAdd(ST.finMes || today().slice(0, 7), +d.n); render(); },
   novoLanc: d => folhaLanc(d && d.rep),
+  cartAbrir: d => { const a = ST.cartAberto || (ST.cartAberto = {}); a[d.v] = !a[d.v]; render(); },
+  pagarCartao: d => quitarCartao(d.v, true),
+  novoNoCartao: d => {
+    folhaLanc();
+    const chip = [...document.querySelectorAll('.sheet [data-n=cartao]')].find(b => b.dataset.v === d.v); if (chip) ACT.pick(chip.dataset, chip);
+    const m = ST.finMes || today().slice(0, 7); if (m !== today().slice(0, 7)) $('.sheet [name=data]').value = m + '-01';
+  },
   salvarLanc: () => {
     const f = formDados(); const valor = num(f.valor);
     if (!valor) return toast('Coloca o valor');

@@ -1,5 +1,5 @@
 // M.S – Melhor de Si · deixa o app abrir sem internet
-const VERSAO = 'ms-v15';
+const VERSAO = 'ms-v16';
 const ARQUIVOS = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'fundos/viagem.jpg', 'fundos/dinheiro.jpg', 'fundos/namorada.jpg', 'fundos/casamento.jpg', 'fundos/carro.jpg', 'fundos/casa.jpg', 'fundos/estudo.jpg'];
 
 self.addEventListener('install', ev => {

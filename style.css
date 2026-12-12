@@ -288,3 +288,9 @@ body.widget .wd{margin-bottom:0}
 .catp button.li:last-child{border-bottom:0}
 .bola{width:26px;height:26px;border-radius:50%;flex:none;display:inline-block}
 .catsel .bola{width:14px;height:14px}
+
+/* grupos de cartão e arrastar pra marcar pago */
+.arrasta{touch-action:pan-y;transition:transform .18s;-webkit-user-select:none;user-select:none}
+.arrasta.vai{background:color-mix(in srgb,var(--pos) 18%,transparent)}
+.dentro{margin-top:8px;border-top:1px solid var(--line)}
+.dentro+.btn{margin-top:8px}
