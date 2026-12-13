@@ -445,3 +445,23 @@ body.naaula #estduvida{bottom:calc(78px + env(safe-area-inset-bottom))}
 .tabs.cinco a{font-size:12.5px;padding:9px 1px}
 .ckg{display:flex;align-items:flex-end;gap:3px;height:70px;margin-bottom:4px}
 .ckg i{flex:1;max-width:22px;border-radius:4px 4px 0 0;min-height:3px}
+
+/* ---------- ver em quadrado ou em lista ---------- */
+.modo{display:flex;justify-content:flex-end;gap:6px;margin:0 0 10px}
+.modo button{width:42px;height:36px;display:grid;place-items:center;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--mut)}
+.modo button.on{color:var(--acc);border-color:var(--acc)}
+.modo svg{width:19px;height:19px}
+.pponto{width:9px;height:9px;border-radius:50%;flex:none}
+.itens.quad,.card.list.quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.card.list.quad{background:none;border:0;padding:0;backdrop-filter:none}
+.itens.quad>*{margin:0;min-width:0;flex-direction:column;align-items:stretch;justify-content:space-between;gap:10px}
+.itens.quad>.hab,.itens.quad>.card.row{display:flex;padding:12px}
+.itens.quad .hab>a.row{flex-direction:column;align-items:flex-start}
+.itens.quad .dots{flex-wrap:wrap;gap:5px}
+.itens.quad .hacts{flex-direction:row;justify-content:space-between;align-items:center;width:100%}
+.itens.quad .hab>.ck{align-self:flex-end}
+.itens.quad>.card.row>span{align-self:flex-start}
+.card.list.quad>.li{flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.card.list.quad .rtx{flex-direction:column;align-items:flex-start;gap:4px;width:100%}
+.card.list.quad>.rli{flex-direction:row;flex-wrap:wrap;align-content:space-between;justify-content:flex-end;align-items:center}
+.card.list.quad>.rli .rtx{flex:none}

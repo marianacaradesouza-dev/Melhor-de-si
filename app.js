@@ -732,6 +732,14 @@ function vInicio() {
   <div style="height:20px"></div>`;
 }
 
+/* ---------- ver em quadrado ou em lista (Finanças fica como está) ---------- */
+const MODO_PADRAO = { proj: 'quad', meta: 'quad', hab: 'lista', treino: 'lista', alim: 'lista', rot: 'lista', notas: 'lista' };
+const modoDe = t => cfg('modo|' + t) || MODO_PADRAO[t];
+const quad = t => modoDe(t) === 'quad' ? ' quad' : '';
+function modoBt(t) {
+  const m = modoDe(t), b = (v, nome, d) => `<button class="${m === v ? 'on' : ''}" data-act="modoVer" data-t="${t}" data-v="${v}" aria-label="${nome}" aria-pressed="${m === v}">${svgP(d)}</button>`;
+  return `<div class="modo">${b('quad', 'Ver em quadrados', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z')}${b('lista', 'Ver em lista', 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01')}</div>`;
+}
 function vSaude(aba) {
   if (aba === 'habitos') { setTimeout(() => location.replace('#/evolucao/hab'), 0); return ''; }
   aba = ['alimentacao', 'treinos', 'rotina'].includes(aba) ? aba : (ST.saudeAba || 'treinos'); ST.saudeAba = aba;
@@ -746,9 +754,9 @@ function abaHabitos() {
   const pausados = T('Habitos').filter(h => !(B(h.ativo) || h.ativo === ''));
   const nf = doHoje.filter(h => feito(h.id, hoje)).length;
   return `<p class="mut sm" style="margin:0 0 10px">${dataLonga(hoje)}</p>
-  ${todos.length ? prog(nf, doHoje.length) : ''}
-  ${doHoje.map(h => cardHabito(h, hoje)).join('') || (todos.length ? '' : vazio('Você ainda não tem hábitos.', '<button class="btn sm" data-act="novoHabito">Criar o primeiro</button>'))}
-  ${folga.length ? `<div class="lbl">De folga hoje</div>${folga.map(h => cardHabito(h, hoje)).join('')}` : ''}
+  ${todos.length ? prog(nf, doHoje.length) + modoBt('hab') : ''}
+  ${doHoje.length ? `<div class="itens${quad('hab')}">${doHoje.map(h => cardHabito(h, hoje)).join('')}</div>` : (todos.length ? '' : vazio('Você ainda não tem hábitos.', '<button class="btn sm" data-act="novoHabito">Criar o primeiro</button>'))}
+  ${folga.length ? `<div class="lbl">De folga hoje</div><div class="itens${quad('hab')}">${folga.map(h => cardHabito(h, hoje)).join('')}</div>` : ''}
   ${pausados.length ? `<div class="lbl">Pausados</div><div class="card list">${pausados.map(h => `<a class="li" href="#/habito/${e(h.id)}"><span>${e(h.emoji || '✨')}</span><span class="sp">${e(h.nome)}</span><span class="mut">›</span></a>`).join('')}</div>` : ''}
   <button class="fab" data-act="novoHabito" aria-label="Novo hábito">+</button>`;
 }
@@ -777,13 +785,13 @@ function abaTreinos() {
   const ordem = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'];
   const ts = T('Treinos').slice().sort((a, b) => (ordem.indexOf(a.dia_semana) - ordem.indexOf(b.dia_semana)) || (num(a.ordem) - num(b.ordem)));
   const hoje = DOW[new Date().getDay()];
-  return (ts.length ? ts.map(t => {
+  return (ts.length ? modoBt('treino') + `<div class="itens${quad('treino')}">` + ts.map(t => {
     const n = exercicios(t.id).length;
     return `<a class="card row" href="#/treino/${e(t.id)}" style="display:flex;border-left:4px solid ${e(t.cor || '#FF4D5E')}">
     <div class="sp"><div class="xs mut">${e(DOWL[t.dia_semana] || t.dia_semana || '')}${t.dia_semana === hoje ? ' · <b style="color:var(--acc)">HOJE</b>' : ''}</div><b>${e(t.nome)}</b>
     <div class="sm mut">${e(t.resumo || '')}${n ? ` · ${n} exercícios` : ''}${t.duracao_min ? ` · ${e(t.duracao_min)} min` : ''}</div></div>
     ${t.dia_semana === hoje && n ? `<span class="btn sm" data-act="ir" data-h="#/treinar/${e(t.id)}">Treinar</span>` : '<span class="mut">›</span>'}</a>`;
-  }).join('') : vazio('Nenhum treino cadastrado ainda.')) +
+  }).join('') + '</div>' : vazio('Nenhum treino cadastrado ainda.')) +
     `<button class="btn ghost full" data-act="novoTreino">+ Novo treino</button>
     <p class="xs mut" style="text-align:center;margin-top:14px">Toque num dia pra ver, editar, trocar a ordem ou tirar exercícios.</p>`;
 }
@@ -889,11 +897,11 @@ function abaAlimentacao() {
    <div class="bar" style="margin:8px 0 10px"><i style="width:${Math.min(100, Math.round(agua / aguaMeta * 100))}%;background:#3A86FF"></i></div>
    <div class="row"><button class="btn sm ghost" data-act="agua" data-n="-0.25">− copo</button><button class="btn sm sp" data-act="agua" data-n="0.25">+ copo (250 ml)</button><button class="btn sm ghost" data-act="agua" data-n="0.5">+ 500 ml</button></div></div>
   <div class="lbl">Plano de hoje <button data-act="novaRefeicao">+ refeição</button></div>
-  ${plano.length ? plano.map(r => {
+  ${plano.length ? modoBt('alim') + `<div class="itens${quad('alim')}">` + plano.map(r => {
     const ok = reg(r.id) && B(reg(r.id).feito);
     return `<div class="hab" style="--c:#FFB703"><div class="sp" data-act="editRefeicao" data-id="${e(r.id)}"><div class="xs mut">${e(r.horario || '')}</div><div class="nm">${e(r.nome)}</div><div class="sm mut">${e(r.descricao || '')}${num(r.proteina_g) ? ` · ${e(r.proteina_g)} g prot.` : ''}</div></div>
     <button class="ck ${ok ? 'on' : ''}" data-act="refeicao" data-id="${e(r.id)}">✓</button></div>`;
-  }).join('') : vazio('Sem plano de refeições ainda.')}
+  }).join('') + '</div>' : vazio('Sem plano de refeições ainda.')}
   <div class="lbl">Fora do plano</div>
   ${fora.map(r => `<div class="card row"><div class="sp">${e(r.descricao)}${num(r.kcal) ? ` <span class="mut sm">· ${e(r.kcal)} kcal</span>` : ''}</div><button class="ibtn" data-act="tirarFora" data-id="${e(r.refeicao_id)}">×</button></div>`).join('')}
   <button class="btn ghost full" data-act="anotarFora">+ Anotar o que comi fora do plano</button>
@@ -1152,7 +1160,8 @@ function vEvolucao(aba) {
   const novo = `<button class="btn sm" data-act="novoProjeto" data-v="${tipo}">Criar ${tipo === 'meta' ? 'meta' : 'projeto'}</button>`;
   return topo('Evolução') + tabs + `<p class="mut sm" style="margin:0 0 10px">${TIPOS[tipo][2]}</p>
   <div class="chips" style="margin-bottom:14px">${['todos', ...Object.keys(STATUS)].map(s => `<button class="chip ${f === s ? 'on' : ''}" data-act="projFiltro" data-v="${s}">${s === 'todos' ? 'Todos' : STATUS[s]}</button>`).join('')}</div>
-  ${ps.length ? `<div class="pgrid">${ps.map(p => `<a class="pcard" href="#/projeto/${e(p.id)}">${cfg('fundo|' + p.id) ? `<div class="cap" ${fundoAttr(p.id, p.cor || corDe(p.id))}></div>` : p.capa_url && p.icone !== 'capa' ? `<div class="cap" data-img="${e(p.capa_url)}"></div>` : ''}
+  ${ps.length ? modoBt(tipo === 'meta' ? 'meta' : 'proj') : ''}
+  ${ps.length ? modoDe(tipo === 'meta' ? 'meta' : 'proj') === 'lista' ? `<div class="card list">${ps.map(p => `<a class="li" href="#/projeto/${e(p.id)}"><i class="pponto" style="background:${e(p.cor || corDe(p.id))}"></i><span class="sp">${e(p.nome)}</span><span class="mut">›</span></a>`).join('')}</div>` : `<div class="pgrid">${ps.map(p => `<a class="pcard" href="#/projeto/${e(p.id)}">${cfg('fundo|' + p.id) ? `<div class="cap" ${fundoAttr(p.id, p.cor || corDe(p.id))}></div>` : p.capa_url && p.icone !== 'capa' ? `<div class="cap" data-img="${e(p.capa_url)}"></div>` : ''}
     ${tileProjeto(p)}<b>${e(p.nome)}</b><span class="badge ${e(p.status)}">${e(STATUS[p.status] || p.status || '')}</span>
     ${p.proximo_passo ? `<div class="xs mut">Próximo: ${e(p.proximo_passo)}</div>` : ''}</a>`).join('')}</div>` : vazio(tipo === 'meta' ? 'Nenhuma meta aqui.' : 'Nenhum projeto aqui.', novo)}
   <div style="text-align:center;margin-top:18px"><a class="sm mut" href="#/lixeira">🗑 Lixeira${lix ? ` (${lix})` : ''}</a></div>
@@ -1916,6 +1925,7 @@ const ACT = {
   tirarCaixinhaOk: d => { apaga('Fin_Caixinhas', T('Fin_Caixinhas').find(x => x.id === d.id)); fecharTudo(); render(); },
 
   projFiltro: d => { ST.projFiltro = d.v; render(); },
+  modoVer: d => { setCfg('modo|' + d.t, d.v); render(); },
   novoProjeto: d => folhaProjeto(null, d && d.v),
   editProjeto: d => folhaProjeto(T('Projetos').find(p => p.id === d.id)),
   salvarProjeto: d => {

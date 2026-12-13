@@ -37,8 +37,8 @@ function abaRotina() {
   const c = rotCfg();
   const chips = `<div class="rdias">${ROT_SEM.map(([d, n]) => `<button class="chip ${d === dia ? 'on' : ''}" data-act="rotDia" data-v="${d}">${n}</button>`).join('')}</div>`;
   const barra = lista.length && ds <= hoje ? `<div class="rprog"><b>${nf} de ${lista.length}</b><span>${ds === hoje ? 'feitos hoje' : 'feitos'}</span><div class="bar"><i style="width:${pct(nf, lista.length)}%;background:var(--pos)"></i></div></div>` : '';
-  const blocos = ROT_BLOCOS.map(([n, a, z]) => { const x = lista.filter(i => i.h >= a && i.h <= z); return x.length ? `<div class="lbl">${n}</div><div class="card list">${x.map(i => linhaRotina(i, ds)).join('')}</div>` : ''; }).join('');
-  return chips + barra + (lista.length ? blocos : vazio(todos.length ? 'Nada na rotina nesse dia.' : 'Monte sua rotina: o que você faz e a que horas.'))
+  const blocos = ROT_BLOCOS.map(([n, a, z]) => { const x = lista.filter(i => i.h >= a && i.h <= z); return x.length ? `<div class="lbl">${n}</div><div class="card list${quad('rot')}">${x.map(i => linhaRotina(i, ds)).join('')}</div>` : ''; }).join('');
+  return chips + barra + (lista.length ? modoBt('rot') + blocos : vazio(todos.length ? 'Nada na rotina nesse dia.' : 'Monte sua rotina: o que você faz e a que horas.'))
     + `<button class="btn ghost full" data-act="rotNovo">+ Adicionar na rotina</button>
     <div class="lbl">Avisos no celular</div><div class="card">
     <label class="row" style="justify-content:space-between"><span>Pop-up no horário de cada item</span><input type="checkbox" ${c.avisar ? 'checked' : ''} data-on="rotCfg" data-f="avisar"></label>

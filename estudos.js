@@ -266,7 +266,7 @@ let NOTA = null, timerNota = null;
 function listaNotas(est) {
   const l = notasDe(est);
   return `<button class="btn full" data-act="estNovaNota" data-v="${e(est)}">+ Nova anotação</button>
-  <div style="height:14px"></div>${l.length ? `<div class="card list">${l.map(n => `<a class="li" href="#/nota/${e(n.id)}"><div class="sp"><b>${e(n.t || 'Sem título')}</b><div class="xs mut">${e(semTags((n.l || []).map(x => x.h).join(' · ')).slice(0, 60))}</div></div><span class="mut">›</span></a>`).join('')}</div>` : '<div class="card empty">Nenhuma anotação ainda.</div>'}`;
+  <div style="height:14px"></div>${l.length ? `${modoBt('notas')}<div class="card list${quad('notas')}">${l.map(n => `<a class="li" href="#/nota/${e(n.id)}"><div class="sp"><b>${e(n.t || 'Sem título')}</b><div class="xs mut">${e(semTags((n.l || []).map(x => x.h).join(' · ')).slice(0, 60))}</div></div><span class="mut">›</span></a>`).join('')}</div>` : '<div class="card empty">Nenhuma anotação ainda.</div>'}`;
 }
 const semTags = h => new DOMParser().parseFromString(String(h).replace(/<br>/g, ' '), 'text/html').body.textContent;
 // só deixa passar negrito, itálico, sublinhado e marca-texto
