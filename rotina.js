@@ -51,8 +51,8 @@ function folhaRotina(i) {
   const dias = x.d && x.d.length ? x.d : ROT_SEM.map(([d]) => d);
   folha(`<h2>${i ? 'Editar item' : 'Novo na rotina'}</h2>
   <form onsubmit="return false">
-  <div class="grid2" style="grid-template-columns:120px minmax(0,1fr)"><div><label class="f">Horário</label><input type="time" name="h" value="${e(x.h)}"></div>
-  <div><label class="f">O que é</label><input name="n" maxlength="40" value="${e(x.n)}" placeholder="Ex.: Café da manhã"></div></div>
+  <label class="f">O que é</label><input name="n" maxlength="40" value="${e(x.n)}" placeholder="Ex.: Café da manhã">
+  <label class="f">Horário da notificação</label><input type="time" name="h" value="${e(x.h)}">
   <label class="f">Dias</label><div class="chips">${ROT_SEM.map(([d, n]) => `<button type="button" class="chip big-chip ${dias.includes(d) ? 'on' : ''}" data-act="rotPickDia" data-v="${d}">${n}</button>`).join('')}</div>
   <label class="f">Ligar a um hábito (marca os dois juntos)</label><select name="hab"><option value="">Nenhum</option>${habitosAtivos().map(h => `<option value="${e(h.id)}" ${x.hab === h.id ? 'selected' : ''}>${e(h.emoji || '')} ${e(h.nome)}</option>`).join('')}</select>
   </form><div style="height:16px"></div><button class="btn full" data-act="rotSalvar" data-id="${e(x.id || '')}">Salvar</button>

@@ -23,6 +23,7 @@ textarea{min-height:90px;resize:vertical}
 label.f{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc);margin:14px 0 6px;font-weight:600}
 
 /* fundo */
+body{background:transparent}
 #bg{position:fixed;inset:0;z-index:-2;background:var(--bg);background-size:cover;background-position:center}
 #bg::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,var(--dim))}
 .stars{background:
@@ -471,3 +472,29 @@ body.naaula #estduvida{bottom:calc(78px + env(safe-area-inset-bottom))}
 .pedok>svg{width:54px;height:54px;color:var(--acc);margin:4px auto 10px;display:block}
 .pedok h2{margin:0 0 6px;font-size:19px}
 .ped.ok{opacity:.6}
+
+/* notificações, manuais, conexão retrátil */
+.bar.agua{height:10px;background:rgba(58,134,255,.2)}
+.bar.agua i{background:linear-gradient(90deg,#1D4ED8,#3A86FF 55%,#67E8F9)}
+.avisa{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.grid3 input,.grid3 select{padding-left:8px;padding-right:4px;min-width:0}
+.avisa .resumo{margin:12px 0 2px;font-size:14px}.avisa .resumo b{color:#67B7FF}
+.manual{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:14px;font-size:13.5px;font-weight:600}
+.manual .bola{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.05);display:grid;place-items:center;flex:none;color:var(--acc)}
+.manual .bola svg{width:21px;height:21px}
+.passos{margin:14px 0 4px;padding-left:20px;line-height:1.55}
+.passos li{margin-bottom:12px}.passos li b{display:block}.passos li span{color:var(--mut);font-size:14px}
+.dobra summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.dobra summary::-webkit-details-marker{display:none}
+.dobra summary small{display:block;color:var(--mut);font-size:12px}
+.dobra[open] summary{margin-bottom:6px}.dobra[open] summary small{display:none}
+.dobra .seta{font-style:normal;font-size:24px;color:var(--mut);transition:.18s}
+.dobra[open] .seta{transform:rotate(90deg)}
+/* fundo claro ou de foto: fundinho escuro atrás do que fica solto */
+.fundo-claro .card,.fundo-claro .hab,.fundo-claro .tabs,.fundo-claro .chip:not(.on),.fundo-claro .sum3>div,.fundo-claro .btn.ghost,.fundo-claro .card.list.quad>.li,.fundo-claro .sync{background-color:rgba(24,22,24,.74);backdrop-filter:blur(8px)}
+.fundo-claro .card.list.quad{background:none;backdrop-filter:none}
+.fundo-claro #app>.lbl,.fundo-claro #app>p,.fundo-claro #app>.empty,.fundo-claro #app>.hello,.fundo-claro #app>.rprog,.fundo-claro #app>.row,.fundo-claro #app>.prog{background:rgba(24,22,24,.66);border-radius:12px;padding:8px 12px;color:var(--tx)}
+.fundo-claro .top{background:rgba(16,14,16,.66)}
+/* o topo deixa o fundo aparecer */
+.top{background:color-mix(in srgb,var(--bg) 35%,transparent)}
