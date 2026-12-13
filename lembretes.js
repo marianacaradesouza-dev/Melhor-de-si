@@ -26,7 +26,32 @@ function blocoAgua() {
 const refAvisar = () => cfg('ref_avisar') === '' || B(cfg('ref_avisar'));
 const blocoRefeicoes = () => `<label class="card row" style="justify-content:space-between"><span>🔔 Notificar no horário de cada refeição</span><input type="checkbox" ${refAvisar() ? 'checked' : ''} data-on="refAvisar"></label>`;
 
+/* ---------- horários da notificação: 1, 2, 3 ou quantos quiser ---------- */
+const horasDe = v => String(v || '').split(',').map(s => s.trim()).filter(s => /^\d{1,2}:\d\d/.test(s)).map(s => s.slice(0, s.indexOf(':') + 3).padStart(5, '0'));
+const horasTxt = v => { const l = horasDe(v); return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; };
+const MAX_HORAS = 12;
+const caixasHora = (n, l) => [...Array(n)].map((_, i) => `<label class="f">Horário da notificação${n > 1 ? ' ' + (i + 1) : ''}</label><input type="time" data-hr value="${e(l[i] || '')}" data-on="hora">`).join('');
+function campoHorarios(valor) {
+  const l = horasDe(valor), n = l.length, outro = n > 3;
+  const chip = (v, t, on) => `<button type="button" class="chip ${on ? 'on' : ''}" data-act="hrsQtd" data-v="${v}">${t}</button>`;
+  return `<div class="hrs"><label class="f">Notificações por dia</label><input type="hidden" name="lembrete" value="${e(l.join(','))}">
+    <div class="chips">${chip(0, 'Nenhuma', !n)}${chip(1, '1', n === 1)}${chip(2, '2', n === 2)}${chip(3, '3', n === 3)}${chip('x', 'Personalizar', outro)}</div>
+    <div class="hrs-n" style="${outro ? '' : 'display:none'}"><label class="f">Quantas por dia? (até ${MAX_HORAS})</label><input type="number" inputmode="numeric" min="1" max="${MAX_HORAS}" value="${outro ? n : 4}" data-on="hrsN"></div>
+    <div class="hrs-lista">${caixasHora(n, l)}</div></div>`;
+}
+const horasDaCaixa = box => [...box.querySelectorAll('[data-hr]')].map(x => x.value);
+const guardaHoras = box => { box.querySelector('[name=lembrete]').value = [...new Set(horasDaCaixa(box).filter(Boolean))].sort().join(','); };
+function montaHoras(box, n) {
+  const antes = horasDaCaixa(box);
+  box.querySelector('.hrs-lista').innerHTML = caixasHora(n, antes);
+  guardaHoras(box);
+}
+// na tela do projeto: resumo com botão pra mudar
+const linhaHorarios = p => `<div class="row" style="margin-top:14px"><div class="sp"><span>🔔 Notificações</span><div class="xs mut">${horasDe(p.lembrete).length ? e(horasTxt(p.lembrete)) : 'Nenhuma'}</div></div><button class="btn sm ghost" data-act="hrsAbrir" data-id="${e(p.id)}">Mudar</button></div>`;
+
 const LEMBRETE_ON = {
+  hora: (d, el) => guardaHoras(el.closest('.hrs')),
+  hrsN: (d, el) => { const n = Math.max(1, Math.min(MAX_HORAS, Math.round(num(el.value)) || 1)); el.value = n; montaHoras(el.closest('.hrs'), n); },
   aguaCfg: (d, el) => {
     const c = aguaCfg();
     c[d.f] = el.type === 'checkbox' ? el.checked : d.f === 'cada' ? +el.value : (el.value || c[d.f]);
@@ -62,6 +87,17 @@ function passosManual(qual) {
     ['Se não aparecer', 'Segure um espaço vazio da tela inicial › Widgets › Melhor de Si e arraste o widget. ' + XIAOMI]];
 }
 const LEMBRETE_ACT = {
+  hrsQtd: (d, el) => {
+    const box = el.closest('.hrs'), outro = d.v === 'x';
+    box.querySelectorAll('.chips .chip').forEach(b => b.classList.toggle('on', b === el));
+    box.querySelector('.hrs-n').style.display = outro ? '' : 'none';
+    montaHoras(box, outro ? Math.max(1, Math.min(MAX_HORAS, Math.round(num(box.querySelector('.hrs-n input').value)) || 4)) : +d.v);
+  },
+  hrsAbrir: d => {
+    const p = T('Projetos').find(x => x.id === d.id); if (!p) return;
+    folha(`<h2>Notificações</h2><form onsubmit="return false">${campoHorarios(p.lembrete)}<div style="height:16px"></div><button class="btn full" data-act="hrsSalvar" data-id="${e(p.id)}">Salvar</button></form>`);
+  },
+  hrsSalvar: d => { const p = T('Projetos').find(x => x.id === d.id); if (!p) return; put('Projetos', Object.assign({}, p, { lembrete: formDados().lembrete || '' })); fecharTudo(); render(); toast('Notificações salvas'); },
   manual: d => folha(`<h2>${d.v === 'configurar' ? 'Como configurar widgets' : 'Como colocar o widget'}</h2>
     <ol class="passos">${passosManual(d.v).map(([t, x]) => `<li><b>${t}</b><span>${x}</span></li>`).join('')}</ol>`)
 };

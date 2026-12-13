@@ -39,13 +39,32 @@ const notasDe = est => T('Config').filter(r => String(r.chave).startsWith('nota|
 /* ---------- pedidos de curso ---------- */
 const svgLamparina = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.800 9c-1.600-.9-1.600-2.700 0-5.500 1.900 2.500 1.900 4.500 0 5.500ZM6.500 13.500h10c0 2.800-2.300 4.500-5 4.500s-5-1.700-5-4.500ZM7 14.500C4.800 14 3.500 12.800 3 11c1.800.3 3.400 1 4.700 2.500M16.300 14c1.500-1.800 4.700-1.700 4.700.3s-2.500 2.900-5.500 2.200M9.500 13.500c0-1.300.9-2.200 2-2.200s2 .9 2 2.200M11.500 11.300V10M11.500 18v2.500M8.500 21h6"/></svg>';
 const pedidos = () => T('Config').filter(r => String(r.chave).startsWith('ped|') && r.valor).map(r => Object.assign({ id: String(r.chave).slice(4) }, lerJson(r.valor, {}))).sort((a, b) => a.ok - b.ok || String(b.a).localeCompare(String(a.a)));
+// o mesmo curso escrito de jeitos diferentes conta junto
+const chaveCurso = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+const nomeCurso = n => { const s = String(n || '').trim().replace(/\s+/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+function cursosLocais() {
+  const g = new Map();
+  pedidos().forEach(p => {
+    const k = chaveCurso(p.nome), c = g.get(k) || { chave: k, nome: nomeCurso(p.nome), pessoas: 1, niveis: [], ultimo: '', ok: true };
+    if (p.nivel && !c.niveis.includes(p.nivel)) c.niveis.push(p.nivel);
+    if (String(p.a) > c.ultimo) c.ultimo = String(p.a);
+    c.ok = c.ok && !!p.ok; g.set(k, c);
+  });
+  return [...g.values()].sort((a, b) => a.ok - b.ok || b.ultimo.localeCompare(a.ultimo));
+}
+// no app com contas a lista vem do servidor (soma os pedidos de todo mundo)
+const cursosServidor = () => typeof CONTAS !== 'undefined' && CONTAS.cursos ? CONTAS.cursos() : null;
 function vPedidos() {
-  const l = pedidos();
-  const card = p => `<div class="card ped ${p.ok ? 'ok' : ''}"><div class="row"><div class="sp"><b class="disp">${e(p.nome)}</b><div class="xs mut">${(NIVEIS.find(n => n[0] === p.nivel) || ['', ''])[1]} · pedido em ${String(p.a).split('-').reverse().join('/')}</div></div><span class="badge">${p.ok ? 'Chegou' : 'Pendente'}</span></div>
-    <div class="row" style="margin-top:12px"><button class="btn sm ghost sp" data-act="pedFeito" data-id="${e(p.id)}">${p.ok ? 'Voltar pra pendente' : 'Já chegou ✓'}</button><button class="btn sm ghost" data-act="pedApagar" data-id="${e(p.id)}">Apagar</button></div></div>`;
-  return topo('Pedidos', { voltar: true }) + (l.length ? l.map(card).join('') : `<div class="card empty pedok">${svgLamparina}<div>Nenhum pedido ainda.</div></div>`)
+  const s = cursosServidor(), l = s && s.lista ? s.lista : cursosLocais();
+  const nivel = n => (NIVEIS.find(x => x[0] === n) || ['', ''])[1];
+  const card = p => `<div class="card ped ${p.ok ? 'ok' : ''}"><div class="row"><div class="sp"><b class="disp">${e(p.nome)}</b><div class="xs mut">${(p.niveis || []).map(nivel).filter(Boolean).join(', ')} · último pedido em ${String(p.ultimo).slice(0, 10).split('-').reverse().join('/')}</div></div><span class="badge">${p.ok ? 'Chegou' : 'Pendente'}</span></div>
+    <div class="quantos"><b>${p.pessoas}</b> ${p.pessoas === 1 ? 'pessoa pediu' : 'pessoas pediram'}</div>
+    <div class="row" style="margin-top:12px"><button class="btn sm ghost sp" data-act="pedFeito" data-v="${e(p.chave)}">${p.ok ? 'Voltar pra pendente' : 'Já chegou ✓'}</button><button class="btn sm ghost" data-act="pedApagar" data-v="${e(p.chave)}">Apagar</button></div></div>`;
+  return topo('Pedidos', { voltar: true }) + `<p class="mut sm">Cursos pedidos pelos usuários.</p>${s && s.aviso ? `<p class="xs mut">${e(s.aviso)}</p>` : ''}`
+    + (l.length ? l.map(card).join('') : `<div class="card empty pedok">${svgLamparina}<div>${s && s.carregando ? 'Carregando…' : 'Nenhum pedido ainda.'}</div></div>`)
     + '<a class="btn full" href="#/estudos">+ Pedir um curso</a>';
 }
+const pedidosDoCurso = chave => pedidos().filter(p => chaveCurso(p.nome) === chave);
 
 /* ---------- telas ---------- */
 const barraProg = (p, cor) => `<div class="bar" style="margin-top:10px"><i style="width:${p}%;background:${cor}"></i></div>`;
@@ -61,7 +80,7 @@ function vEstudos(a, b) {
     <div class="row"><b class="disp sp" style="font-size:18px">Investimentos</b><span class="sm mut">Do básico ao mestre</span></div>
     ${barraProg(Math.round(feitas / TOTAL_AULAS * 100), '#7FD8B0')}<div class="sm mut" style="margin-top:8px">${feitas} de ${TOTAL_AULAS} aulas · ${xp()} XP</div></a>
   ${temas().map(t => `<a class="card row" href="#/estudos/${e(t.id)}" style="display:flex"><b class="disp sp" style="font-size:18px">${e(t.nome)}</b><span class="sm mut">${(NIVEIS.find(n => n[0] === t.nivel) || ['', ''])[1]}</span></a>`).join('')}
-  <div class="lbl">Pedir um curso novo <a href="#/pedidos">meus pedidos →</a></div>
+  <div class="lbl">Pedir um curso novo <a href="#/pedidos">ver pedidos →</a></div>
   <div class="card"><form id="estNovo" onsubmit="return false">
     <label class="f" style="margin-top:0">O que você quer estudar?</label><input name="nome" placeholder="Ex.: Inglês" maxlength="40">
     <label class="f">Qual é o seu nível?</label>${picks('nivel', NIVEIS, 'basico')}
@@ -214,6 +233,8 @@ function vCarta() {
   <div class="card" style="text-align:center;border-color:#FFD166"><img src="icon-up-192.png" alt="Caveira com a flecha do investimento" width="96" height="96"><p><b style="color:#FFD166">Ícone secreto desbloqueado</b></p><a class="btn full" href="#/perfil">Ver no meu perfil</a></div>`;
 }
 const iconeAtual = () => cfg('est|icone') === 'up' && cursoCompleto() ? 'up' : '';
+// o visual conquistado no Modo caveira manda no ícone enquanto estiver ligado
+const iconeArquivo = () => visualAtual() === 'ouro' ? 'ouro' : iconeAtual();
 function blocoIcone() {
   const livre = cursoCompleto(), a = iconeAtual();
   const op = (v, img, nome, sub) => `<button type="button" class="est-icone ${a === v ? 'on' : ''}" data-act="estIcone" data-v="${v}">${img}<span><b>${nome}</b><small>${sub}</small></span></button>`;
@@ -223,11 +244,11 @@ function blocoIcone() {
     <p class="xs mut">Se o ícone da tela inicial não mudar, remova o atalho e adicione o app de novo.</p>`;
 }
 function aplicarIcone() {
-  const up = iconeAtual() === 'up';
+  const v = iconeArquivo(), suf = v ? '-' + v : '';
   const set = (sel, href) => { const el = document.querySelector(sel); if (el && el.getAttribute('href') !== href) el.setAttribute('href', href); };
-  set('link[rel=manifest]', up ? 'manifest-up.webmanifest' : 'manifest.webmanifest');
-  set('link[rel=icon]', up ? 'icon-up-192.png' : 'icon-192.png');
-  set('link[rel=apple-touch-icon]', up ? 'icon-up-192.png' : 'icon-192.png');
+  set('link[rel=manifest]', `manifest${suf}.webmanifest`);
+  set('link[rel=icon]', `icon${suf}-192.png`);
+  set('link[rel=apple-touch-icon]', `icon${suf}-192.png`);
 }
 
 /* ---------- dúvidas: leva o conteúdo junto pra perguntar ao Claude ---------- */
@@ -381,14 +402,24 @@ const EST_ACT = {
   estPedir: () => {
     const f = $('#estNovo'), nome = f.nome.value.trim(); if (!nome) return toast('Diz o que você quer estudar');
     if (/^invest/i.test(nome)) { location.hash = '#/estudos/inv'; return; }
-    setCfg('ped|' + uid('p'), JSON.stringify({ nome, nivel: f.nivel.value, a: today(), ok: 0 }));
+    const id = uid('p'), dev = typeof CONTAS === 'undefined' || CONTAS.ehDev();
+    setCfg('ped|' + id, JSON.stringify({ nome, nivel: f.nivel.value, a: today(), ok: 0 }));
+    if (typeof CONTAS !== 'undefined' && CONTAS.pedirCurso) CONTAS.pedirCurso(id, nome, f.nivel.value);
     f.nome.value = '';
-    folha(`<div class="pedok">${svgLamparina}<h2>Pedido enviado para a desenvolvedora</h2><p class="mut sm">${e(nome)} fica pendente em Pedidos, no menu.</p>
-      <button class="btn full" data-act="pedVer">Ver meus pedidos</button></div>`);
+    folha(`<div class="pedok">${svgLamparina}<h2>Pedido enviado para a desenvolvedora</h2><p class="mut sm">${e(nome)} ${dev ? 'fica pendente em Pedidos, no menu ☰ › Usuários.' : 'foi anotado. Quando o curso ficar pronto, ele aparece aqui em Estudos.'}</p>
+      <button class="btn full" data-act="${dev ? 'pedVer' : 'fechar'}">${dev ? 'Ver os pedidos' : 'Fechar'}</button></div>`);
   },
   pedVer: () => { fecharTudo(); location.hash = '#/pedidos'; },
-  pedFeito: d => { const p = pedidos().find(x => x.id === d.id); if (!p) return; const { id, ...v } = p; setCfg('ped|' + id, JSON.stringify({ ...v, ok: v.ok ? 0 : 1 })); render(); },
-  pedApagar: d => { if (!confirm('Apagar este pedido?')) return; apaga('Config', { chave: 'ped|' + d.id }); render(); },
+  pedFeito: d => {
+    const meus = pedidosDoCurso(d.v), s = cursosServidor(), c = (s && s.lista || cursosLocais()).find(x => x.chave === d.v), ok = c && c.ok ? 0 : 1;
+    meus.forEach(p => { const { id, ...v } = p; setCfg('ped|' + id, JSON.stringify({ ...v, ok })); });
+    if (s && CONTAS.cursoOk) CONTAS.cursoOk(d.v, ok); render();
+  },
+  pedApagar: d => {
+    if (!confirm('Apagar este pedido?')) return;
+    pedidosDoCurso(d.v).forEach(p => apaga('Config', { chave: 'ped|' + p.id }));
+    if (cursosServidor() && CONTAS.cursoApagar) CONTAS.cursoApagar(d.v); render();
+  },
   estApagarTema: d => {
     if (!confirm('Apagar esta linha de estudo e as anotações dela?')) return;
     notasDe(d.id).forEach(n => apaga('Config', { chave: 'nota|' + n.id }));

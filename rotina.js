@@ -118,13 +118,16 @@ function ckDescobertas(rs) {
   if (pesados.length >= 3 && pesados[0][1] >= 1.5) frases.push(`Seu dia mais pesado tem sido ${DOWL[pesados[0][0]].toLowerCase()}.`);
   return `<div class="lbl">O que dá pra notar</div><div class="card">${frases.length ? frases.map(f => `<p class="sm" style="margin:6px 0">${f}</p>`).join('') : '<div class="sm mut">Responda as carinhas por alguns dias que aqui aparecem os padrões.</div>'}</div>`;
 }
-function anaRotina(dias) {
+function contaRotina(dias) {
   const itens = rotItens(), marcas = {};
   T('Config').forEach(r => { if (String(r.chave).startsWith('rotf|')) marcas[r.chave] = B(r.valor); });
   const datas = Object.keys(marcas).map(k => k.split('|')[1]).sort();
   let plan = 0, fz = 0;
   dias.forEach(d => itens.forEach(i => { if (!rotNoDia(i, d) || !datas.length || d < datas[0]) return; plan++; if (rotHabito(i) ? feito(i.hab, d) : marcas['rotf|' + d + '|' + i.id]) fz++; }));
-  const rs = ckRespostas(dias);
+  return { itens, plan, fz };
+}
+function anaRotina(dias) {
+  const { itens, plan, fz } = contaRotina(dias), rs = ckRespostas(dias);
   return (itens.length ? rosca(pct(fz, plan), `${fz} de ${plan} itens da rotina`) : vazio('Monte sua rotina em Saúde pra ver o que está cumprindo.'))
     + CK_PERIODOS.map(([p, n]) => graficoPeriodo(p, n, rs, dias)).join('') + ckDescobertas(rs);
 }

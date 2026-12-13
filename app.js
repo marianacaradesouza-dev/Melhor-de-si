@@ -19,17 +19,17 @@ const KEYS = {
 const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
 const DOWL = { dom: 'Domingo', seg: 'Segunda', ter: 'Terça', qua: 'Quarta', qui: 'Quinta', sex: 'Sexta', sab: 'Sábado' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const EMOJIS = ['💀', '🎙️', '👑', '📚', '🏋️', '💧', '🐶', '🦉', '📖', '✍️', '🎬', '🏍️', '🚒', '💰', '✈️', '🎓', '🧘', '🍎', '🎨', '🎧', '💻', '🌙', '🔥', '⭐', '❤️', '🧠', '📷', '🌱', '🏠', '🎯', '⚡', '🌸'];
-const STATUS = { ideia: 'Ideia', ativo: 'Ativo', pausado: 'Pausado', concluido: 'Concluído' };
+const EMOJIS = ['💀', '🎯', '🔥', '⭐', '👑', '🏆', '💰', '💵', '🪙', '🏦', '💳', '📈', '📉', '📊', '💹', '🚀', '💼', '🧾', '🏠', '🏡', '🚗', '🏍️', '🚲', '✈️', '🧳', '🗺️', '🏖️', '⛰️', '🌊', '🌳', '🌱', '🌸', '🌙', '🌞', '🌈', '⚡', '💧', '🍎', '🥗', '🍳', '☕', '🏋️', '💪', '🏃', '🚴', '🏊', '🥊', '⚽', '🧘', '😴', '🧠', '❤️', '💍', '👨‍👩‍👧', '👶', '🐶', '🐱', '🐾', '🦉', '🦁', '🐺', '🦅', '📚', '📖', '🎓', '✍️', '📝', '📅', '⏰', '💡', '🔒', '🔑', '💻', '📱', '🎮', '🎬', '🎥', '📷', '🎙️', '🎧', '🎵', '🎸', '🎨', '🎭', '🧵', '🛠️', '🔧', '⚙️', '🚒', '🚓', '⚖️', '🩺', '🙏', '✝️', '📿', '🕯️', '🎁', '🎉', '🗡️', '🛡️', '☠️', '🏁', '🧭'];
+const STATUS = { ativo: 'Ativo', pausado: 'Pausado' };
 const TIPOS = { projeto: ['Projeto', 'Projetos', 'O que você está criando.'], meta: ['Meta', 'Metas', 'O que você quer alcançar.'] };
 const TEMAS = [['disciplina', 'Disciplina'], ['coragem', 'Coragem'], ['recomeco', 'Recomeço'], ['reconhecimento', 'Reconhecimento'], ['autoestima', 'Autoestima'], ['amor', 'Amor'], ['sabedoria', 'Sabedoria'], ['biblia', 'Bíblia'], ['gratidao', 'Gratidão'], ['anime', 'Anime'], ['superacao', 'Superação'], ['motivacao', 'Motivação']];
 const nomeTema = id => (TEMAS.find(t => t[0] === id) || [0, id])[1];
 const SIMBOLOS = [['🎂', 'Aniversário'], ['🎉', 'Festa'], ['📓', 'Prova'], ['🌱', 'Parque'], ['⭐', 'Observatório'], ['✈️', 'Viagem'], ['🏆', 'Conquista'], ['🎓', 'Formatura']];
 const MODELOS = {
-  desafio: { nome: 'Desafio', emoji: '🔥', desc: 'Check diário, sequência e reflexões', secoes: [['meta', 'Metas', true], ['nota', 'Reflexões', false]] },
-  conteudo: { nome: 'Conteúdo', emoji: '🎙️', desc: 'Episódios, ideias e tarefas', secoes: [['episodio', 'Episódios', true], ['ideia', 'Ideias', false], ['tarefa', 'Tarefas', true]] },
-  escrita: { nome: 'Escrita', emoji: '✍️', desc: 'Capítulos, personagens e notas', secoes: [['capitulo', 'Capítulos', true], ['personagem', 'Personagens', false], ['nota', 'Notas', false]] },
-  branco: { nome: 'Em branco', emoji: '📄', desc: 'Só tarefas e notas', secoes: [['tarefa', 'Tarefas', true], ['nota', 'Notas', false]] }
+  desafio: { nome: 'Desafio', emoji: '🔥', desc: 'Um compromisso diário (ex.: 30 dias): check, sequência, tarefas e reflexões.', secoes: [['meta', 'Tarefas', true], ['nota', 'Reflexões', false]] },
+  conteudo: { nome: 'Conteúdo', emoji: '🎙️', desc: 'Pra podcast, canal ou rede social: episódios, ideias e tarefas.', secoes: [['episodio', 'Episódios', true], ['ideia', 'Ideias', false], ['tarefa', 'Tarefas', true]] },
+  escrita: { nome: 'Escrita', emoji: '✍️', desc: 'Pra escrever um livro ou roteiro: capítulos, personagens e notas.', secoes: [['capitulo', 'Capítulos', true], ['personagem', 'Personagens', false], ['nota', 'Notas', false]] },
+  branco: { nome: 'Simples', emoji: '📄', desc: 'Só tarefas e notas.', secoes: [['tarefa', 'Tarefas', true], ['nota', 'Notas', false]] }
 };
 const PALETAS = {
   cronicas: ['Crônicas', '#0B0A0B', '#A3263A', '#D9C3A0'],
@@ -66,7 +66,10 @@ const dataLonga = s => { const d = parse(s); return DOWL[DOW[d.getDay()]] + ', '
 const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = s => {
   if (typeof s === 'number') return s;
-  s = String(s ?? '').trim().replace(/\s|R\$/g, '');
+  s = String(s ?? '').trim();
+  // a planilha às vezes devolve um número como data (3 volta como 1900-01-02)
+  const serie = s.match(/^(1899-12-3\d|1900-0[1-4]-\d\d)/); if (serie) return Math.round((Date.parse(serie[1]) - Date.UTC(1899, 11, 30)) / 864e5);
+  s = s.replace(/\s|R\$/g, '');
   if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
   return parseFloat(s) || 0;
 };
@@ -241,14 +244,16 @@ function putImg(n, row, campo, img) {
 /* ---------- tema ---------- */
 function aplicarTema() {
   const s = document.documentElement.style;
-  s.setProperty('--bg', cfg('cor_fundo') || '#0B0A0B');
-  s.setProperty('--pri', cfg('cor_principal') || '#A3263A');
-  s.setProperty('--acc', cfg('cor_destaque') || '#D9C3A0');
+  const ouro = visualAtual() === 'ouro';
+  s.setProperty('--bg', ouro ? '#060503' : cfg('cor_fundo') || '#0B0A0B');
+  s.setProperty('--pri', ouro ? '#8A6A12' : cfg('cor_principal') || '#A3263A');
+  s.setProperty('--acc', ouro ? '#FFD166' : cfg('cor_destaque') || '#D9C3A0');
+  document.body.classList.toggle('ouro', ouro);
   s.setProperty('--dim', String((num(cfg('escurecer_fundo')) || 0) / 100));
   const meta = $('meta[name=theme-color]'); if (meta) meta.content = cfg('cor_fundo') || '#0B0A0B';
   aplicarIcone();
   const bg = $('#bg'); if (!bg) return;
-  const f = cfg('fundo') || 'estrelas';
+  const f = ouro ? 'estrelas' : cfg('fundo') || 'estrelas';
   bg.className = ''; bg.removeAttribute('style');
   const pronto = FUNDOS_PRONTOS.find(x => x.id === f);
   const row = pronto || T('Fundos').find(x => x.id === f);
@@ -600,12 +605,15 @@ const ATALHOS_GRUPOS = [
 ];
 const SUBTOPICOS = ATALHOS_GRUPOS.slice(1, 5).flatMap(g => g[2]);
 const BARRA_PADRAO = ['inicio', 'saude', 'estudos', 'financas', 'evolucao'];
+const MAX_BARRA = 6;
 const barra = () => {
-  const b = String(cfg('barra') || '').split(',').map(s => s.trim()).filter(x => ATALHOS[x]);
+  const salvo = String(cfg('barra') || '');
+  if (salvo === 'nenhum') return [];
+  const b = salvo.split(',').map(s => s.trim()).filter(x => ATALHOS[x]);
   if (!b.length) return BARRA_PADRAO;
   // quem já tinha montado a barra ganha o Estudos (até mexer na barra de novo)
   if (!cfg('est|barra') && !b.includes('estudos') && b.length < 5) b.splice(Math.ceil((b.length + 1) / 2) - 1, 0, 'estudos');
-  return b.slice(0, 5);
+  return b.slice(0, MAX_BARRA);
 };
 function topo(titulo, opt = {}) {
   const nome = pf('nome') || '';
@@ -617,7 +625,7 @@ function topo(titulo, opt = {}) {
 function navBar(p, prev) {
   const b = barra(), bate = id => ATALHOS[id][3](p), ativo = b.find(id => SUBTOPICOS.includes(id) && bate(id)) || b.find(bate), meio = Math.ceil(b.length / 2);
   const a = id => { const [t, ic, h] = ATALHOS[id]; return `<a href="#/${h}" class="${id === ativo ? 'on' : ''}">${ic}<span>${t}</span></a>`; };
-  return `<nav class="bn${prev ? ' prev' : ''}"><div class="lado">${b.slice(0, meio).map(a).join('')}</div><button class="plus" ${prev ? '' : 'data-act="rapido"'} aria-label="Adicionar">+</button><div class="lado">${b.slice(meio).map(a).join('')}</div></nav>`;
+  return `<nav class="bn${prev ? ' prev' : ''}${b.length ? b.length > 5 ? ' cheia' : '' : ' vazia'}"><div class="lado">${b.slice(0, meio).map(a).join('')}</div><button class="plus" ${prev ? '' : 'data-act="rapido"'} aria-label="Adicionar">+</button><div class="lado">${b.slice(meio).map(a).join('')}</div></nav>`;
 }
 /* ---------- foto do autor da frase ---------- */
 const APELIDOS = { 'James Allen': 'James Allen (author)', 'Tomás de Kempis': 'Thomas à Kempis', 'La Rochefoucauld': 'François de La Rochefoucauld (writer)', 'Santo Agostinho': 'Agostinho de Hipona', 'Buda': 'Siddhartha Gautama', 'Nietzsche': 'Friedrich Nietzsche', 'Shakespeare': 'William Shakespeare', 'Dante': 'Dante Alighieri', 'Kant': 'Immanuel Kant', 'Rousseau': 'Jean-Jacques Rousseau', 'Kierkegaard': 'Søren Kierkegaard', 'Gandhi': 'Mahatma Gandhi', 'Goethe': 'Johann Wolfgang von Goethe', 'Horácio': 'Quinto Horácio Flaco', 'Cícero': 'Marco Túlio Cícero', 'Squire Bill Widener': '' };
@@ -769,10 +777,10 @@ function vHabito(id) {
   const hoje = today();
   const noMes = T('Habitos_Registro').filter(r => r.habito_id === id && B(r.feito) && String(r.data).startsWith(mes)).length;
   const freq = h.frequencia === 'semana' ? 'Dias: ' + String(h.dias_semana || '').split(',').map(d => DOWL[d.trim()] ? DOWL[d.trim()].slice(0, 3) : '').join(', ')
-    : h.frequencia === 'vezes' ? `${h.vezes || 3}x por semana` : 'Todo dia';
+    : h.frequencia === 'vezes' ? `${porSemana(h)}x por semana` : 'Todo dia';
   return topo(h.nome, { voltar: true }) + `<div style="--c:${e(c)}">
   <div class="row" style="margin:4px 0 16px"><div class="tile" style="border-color:${e(c)};background:${tint(c)}">${e(h.emoji || '✨')}</div>
-   <div class="sp"><h2>${e(h.nome)}</h2><div class="sm mut">${e(freq)}${h.lembrete ? ' · notificação às ' + e(h.lembrete) : ''}</div></div>
+   <div class="sp"><h2>${e(h.nome)}</h2><div class="sm mut">${e(freq)}${horasDe(h.lembrete).length ? ' · notificação às ' + e(horasTxt(h.lembrete)) : ''}</div></div>
    <button class="btn sm ghost" data-act="editHabito" data-id="${e(id)}">Editar</button></div>
   <div class="stats"><div><b>${sequencia(h)}</b><span>${porSemana(h) ? 'semanas seguidas' : 'sequência atual'}</span></div><div><b>${melhorSeq(h)}</b><span>${porSemana(h) ? 'melhor em semanas' : 'melhor sequência'}</span></div><div><b>${noMes}</b><span>feitos no mês</span></div></div>
   <div class="card"><div class="mes"><button class="ibtn" data-act="habMes" data-id="${e(id)}" data-n="-1">‹</button><b>${mesNome(mes)}</b><button class="ibtn" data-act="habMes" data-id="${e(id)}" data-n="1">›</button></div>
@@ -901,7 +909,7 @@ function abaAlimentacao() {
   ${plano.length ? blocoRefeicoes() : ''}
   ${plano.length ? modoBt('alim') + `<div class="itens${quad('alim')}">` + plano.map(r => {
     const ok = reg(r.id) && B(reg(r.id).feito);
-    return `<div class="hab" style="--c:#FFB703"><div class="sp" data-act="editRefeicao" data-id="${e(r.id)}"><div class="xs mut">${e(r.horario || '')}</div><div class="nm">${e(r.nome)}</div><div class="sm mut">${e(r.descricao || '')}${num(r.proteina_g) ? ` · ${e(r.proteina_g)} g prot.` : ''}</div></div>
+    return `<div class="hab" style="--c:#FFB703"><div class="sp" data-act="editRefeicao" data-id="${e(r.id)}"><div class="xs mut">${e(r.horario || '')}</div><div class="nm">${e(r.nome)}</div><div class="sm mut">${e([r.descricao, num(r.proteina_g) ? r.proteina_g + ' g prot.' : ''].filter(Boolean).join(' · '))}</div></div>
     <button class="ck ${ok ? 'on' : ''}" data-act="refeicao" data-id="${e(r.id)}">✓</button></div>`;
   }).join('') + '</div>' : vazio('Sem plano de refeições ainda.')}
   <div class="lbl">Fora do plano</div>
@@ -1113,7 +1121,7 @@ document.addEventListener('click', ev => { if (performance.now() - fimArrasto < 
 
 function vCategorias() {
   const cs = T('Fin_Categorias').slice().sort((a, b) => num(a.ordem) - num(b.ordem));
-  return topo('Categorias e limites', { voltar: true }) + `<p class="sm mut">Toque na bolinha pra trocar a cor. O limite é por mês.</p>
+  return topo('Categorias', { voltar: true }) + `<p class="sm mut">Toque na bolinha pra trocar a cor. O limite é por mês.</p>
   <div class="card list">${cs.map(c => `<div class="li"><input type="color" value="${e(c.cor || '#888888')}" style="width:42px;flex:none" data-on="campo" data-t="Fin_Categorias" data-k="${e(c.nome)}" data-f="cor">
    <div class="sp"><b>${e(c.nome)}</b><div class="xs mut" data-act="subsVer" data-v="${e(c.nome)}">${c.tipo === 'entrada' ? 'entrada' : 'gasto'} · ${plural(subsDe(c.nome).length, 'subcategoria', 'subcategorias')} ›</div></div>
    ${c.tipo === 'entrada' ? '' : `<input inputmode="decimal" placeholder="limite R$" style="width:110px" value="${num(c.limite_mensal) ? e(c.limite_mensal) : ''}" data-on="campoNum" data-t="Fin_Categorias" data-k="${e(c.nome)}" data-f="limite_mensal">`}
@@ -1157,15 +1165,14 @@ function vEvolucao(aba) {
   const tabs = `<div class="tabs">${[['proj', 'Projetos'], ['meta', 'Metas'], ['hab', 'Hábitos']].map(([id, n]) => `<a href="#/evolucao/${id}" class="${aba === id ? 'on' : ''}">${n}</a>`).join('')}</div>`;
   if (aba === 'hab') return topo('Evolução') + tabs + abaHabitos();
   const tipo = aba === 'meta' ? 'meta' : 'projeto', f = ST.projFiltro;
-  const ps = projetosVivos().filter(p => (p.tipo || 'projeto') === tipo && (f === 'todos' || p.status === f));
+  const ps = projetosVivos().filter(p => (p.tipo || 'projeto') === tipo && (f === 'todos' || statusDe(p) === f));
   const lix = T('Projetos').filter(p => p.excluido_em).length;
   const novo = `<button class="btn sm" data-act="novoProjeto" data-v="${tipo}">Criar ${tipo === 'meta' ? 'meta' : 'projeto'}</button>`;
-  return topo('Evolução') + tabs + `<p class="mut sm" style="margin:0 0 10px">${TIPOS[tipo][2]}</p>
+  return topo('Evolução') + tabs + `<p class="mut sm" style="margin:0 0 10px">${TIPOS[tipo][2]}</p>${tipo === 'projeto' ? botaoSugeridos() : ''}
   <div class="chips" style="margin-bottom:14px">${['todos', ...Object.keys(STATUS)].map(s => `<button class="chip ${f === s ? 'on' : ''}" data-act="projFiltro" data-v="${s}">${s === 'todos' ? 'Todos' : STATUS[s]}</button>`).join('')}</div>
   ${ps.length ? modoBt(tipo === 'meta' ? 'meta' : 'proj') : ''}
   ${ps.length ? modoDe(tipo === 'meta' ? 'meta' : 'proj') === 'lista' ? `<div class="card list">${ps.map(p => `<a class="li" href="#/projeto/${e(p.id)}"><i class="pponto" style="background:${e(p.cor || corDe(p.id))}"></i><span class="sp">${e(p.nome)}</span><span class="mut">›</span></a>`).join('')}</div>` : `<div class="pgrid">${ps.map(p => `<a class="pcard" href="#/projeto/${e(p.id)}">${cfg('fundo|' + p.id) ? `<div class="cap" ${fundoAttr(p.id, p.cor || corDe(p.id))}></div>` : p.capa_url && p.icone !== 'capa' ? `<div class="cap" data-img="${e(p.capa_url)}"></div>` : ''}
-    ${tileProjeto(p)}<b>${e(p.nome)}</b><span class="badge ${e(p.status)}">${e(STATUS[p.status] || p.status || '')}</span>
-    ${p.proximo_passo ? `<div class="xs mut">Próximo: ${e(p.proximo_passo)}</div>` : ''}</a>`).join('')}</div>` : vazio(tipo === 'meta' ? 'Nenhuma meta aqui.' : 'Nenhum projeto aqui.', novo)}
+    ${tileProjeto(p)}<b>${e(p.nome)}</b><span class="badge ${statusDe(p)}">${STATUS[statusDe(p)]}</span></a>`).join('')}</div>` : vazio(tipo === 'meta' ? 'Nenhuma meta aqui.' : 'Nenhum projeto aqui.', novo)}
   <div style="text-align:center;margin-top:18px"><a class="sm mut" href="#/lixeira">🗑 Lixeira${lix ? ` (${lix})` : ''}</a></div>
   <button class="fab" data-act="novoProjeto" data-v="${tipo}" aria-label="Criar">+</button>`;
 }
@@ -1173,7 +1180,7 @@ function vProjeto(id) {
   const p = T('Projetos').find(x => x.id === id);
   if (!p) return topo('Projeto', { voltar: true }) + vazio('Projeto não encontrado.');
   const c = p.cor || corDe(p.id);
-  const mod = MODELOS[p.modelo] || MODELOS.branco;
+  const mod = modeloDe(p.modelo), ehSugerido = (meuCaveira() || {}).id === id;
   const itens = T('Projetos_Itens').filter(i => i.projeto_id === id).sort((a, b) => num(a.ordem) - num(b.ordem));
   const hoje = today();
   const chk = ds => { const r = acha('Projetos_Checks', ds + '|' + id + '|dia'); return !!(r && B(r.feito)); };
@@ -1182,24 +1189,20 @@ function vProjeto(id) {
   return topo(p.nome, { voltar: true }) + `
   ${cfg('fundo|' + p.id) ? `<div class="hero" ${fundoAttr(p.id, c)}></div>` : p.capa_url ? `<div class="hero" data-img="${e(p.capa_url)}"></div>` : ''}
   <div class="row" style="padding:0 6px;margin-bottom:12px">${tileProjeto(Object.assign({}, p, { icone: p.icone === 'capa' ? 'emoji' : p.icone }), 64)}
-   <div class="sp" style="${p.capa_url || cfg('fundo|' + p.id) ? 'padding-top:30px' : ''}"><h1 style="font-size:22px">${e(p.nome)}</h1><div class="sm mut">${e(p.descricao || mod.desc)}</div></div></div>
-  <div class="chips" style="margin-bottom:12px">${Object.keys(STATUS).map(s => `<button class="chip ${p.status === s ? 'on' : ''}" data-act="projStatus" data-id="${e(id)}" data-v="${s}">${STATUS[s]}</button>`).join('')}</div>
-  <label class="f">Próximo passo</label><input value="${e(p.proximo_passo || '')}" placeholder="O que vem agora?" data-on="campo" data-t="Projetos" data-k="${e(id)}" data-f="proximo_passo">
+   <div class="sp" style="${p.capa_url || cfg('fundo|' + p.id) ? 'padding-top:30px' : ''}"><h1 style="font-size:22px">${e(p.nome)}</h1><div class="sm mut">${e(p.descricao || '')}</div></div></div>
+  <div class="chips" style="margin-bottom:12px">${Object.keys(STATUS).map(s => `<button class="chip ${statusDe(p) === s ? 'on' : ''}" data-act="projStatus" data-id="${e(id)}" data-v="${s}">${STATUS[s]}</button>`).join('')}</div>
+  ${ehSugerido && typeof CONTAS !== 'undefined' && CONTAS.publicarMolde && CONTAS.ehDev() ? '<p class="xs mut">Este é o seu Modo caveira: as tarefas e a descrição vão pra quem escolher o sugerido. Reflexões e checks são só seus.</p>' : ''}
   ${p.modelo === 'desafio' ? `<div class="lbl">Check de hoje</div>
    <div class="card" style="--c:${e(c)}"><div class="row"><div class="sp"><div class="big">${seq} ${seq === 1 ? 'dia' : 'dias'}</div><div class="sm mut">de sequência</div></div>
    <button class="ck ${chk(hoje) ? 'on' : ''}" style="width:60px;height:60px" data-act="projCheck" data-id="${e(id)}" data-d="${hoje}">✓</button></div>
    <div class="mes" style="margin-top:12px"><button class="ibtn" data-act="projMes" data-id="${e(id)}" data-n="-1">‹</button><b>${mesNome(mes)}</b><button class="ibtn" data-act="projMes" data-id="${e(id)}" data-n="1">›</button></div>
    ${calendario(mes, ds => [chk(ds) ? 'f' : '', ds === hoje ? 't' : '', ds > hoje ? 'n' : ''].join(' '), 'projCheck', id)}</div>` : ''}
-  ${mod.secoes.map(([tipo, titulo, marca]) => {
-    const its = itens.filter(i => i.tipo === tipo);
-    return `<div class="lbl">${titulo} <button data-act="novoItem" data-id="${e(id)}" data-v="${tipo}">+ adicionar</button></div>
-    ${its.length ? `<div class="card list">${its.map(i => `<div class="li">${marca ? `<button class="ck ${B(i.feito) ? 'on' : ''}" style="--c:${e(c)};width:30px;height:30px;font-size:14px" data-act="itemFeito" data-id="${e(i.id)}">✓</button>` : ''}
-      <div class="sp" data-act="editItem" data-id="${e(i.id)}"><b style="${B(i.feito) ? 'text-decoration:line-through;opacity:.6' : ''}">${e(i.titulo)}</b>${i.conteudo ? `<div class="xs mut">${e(String(i.conteudo).slice(0, 120))}</div>` : ''}${i.prazo ? `<div class="xs" style="color:var(--acc)">até ${dm(i.prazo)}</div>` : ''}</div></div>`).join('')}</div>` : `<div class="xs mut" style="padding:0 4px">Nada ainda.</div>`}`;
-  }).join('')}
+  ${secoesProjeto(p, c, itens)}
+  ${anexosProjeto(p, itens)}
   <div class="lbl">Ajustes</div>
   <div class="card">
    <label class="row" style="justify-content:space-between"><span>Mostrar na Início</span><input type="checkbox" ${B(p.na_inicial) ? 'checked' : ''} data-on="campoBool" data-t="Projetos" data-k="${e(id)}" data-f="na_inicial"></label>
-   <label class="f">Horário da notificação (opcional)</label><input type="time" value="${e(p.lembrete || '')}" data-on="campo" data-t="Projetos" data-k="${e(id)}" data-f="lembrete">
+   ${linhaHorarios(p)}
    <label class="f">Link do Notion</label><div class="row"><input value="${e(p.notion_url || '')}" placeholder="https://…" data-on="campo" data-t="Projetos" data-k="${e(id)}" data-f="notion_url">${p.notion_url ? `<a class="btn sm ghost" target="_blank" rel="noopener" href="${e(p.notion_url)}">Abrir</a>` : ''}</div>
    <div class="row" style="margin-top:14px"><button class="btn sm ghost sp" data-act="editProjeto" data-id="${e(id)}">Nome, ícone e capa</button><button class="btn sm danger" data-act="lixoProjeto" data-id="${e(id)}">Excluir</button></div>
   </div><div style="height:16px"></div>`;
@@ -1244,7 +1247,7 @@ function vPerfil() {
   <div class="grid2">${campo('meta_proteina_g', 'Proteína (g)', '140-150')}${campo('meta_agua_l', 'Água por dia (L)', '3', 'text', 'decimal')}</div>
   <div style="height:14px"></div><button class="btn full" data-act="salvarPerfil">Salvar perfil</button></form>
   <div class="lbl">Peso</div><div class="card"><div class="row"><input id="pesoHoje" inputmode="decimal" placeholder="Peso de hoje (kg)"><button class="btn sm" data-act="pesoHoje">Registrar</button></div>
-  ${ult.length ? `<div class="list" style="margin-top:8px">${ult.map(m => `<div class="li sm"><span class="sp mut">${dm(m.data)}/${String(m.data).slice(2, 4)}</span><b>${e(m.peso_kg)} kg</b></div>`).join('')}</div>` : ''}</div>` + blocoIcone();
+  ${ult.length ? `<div class="list" style="margin-top:8px">${ult.map(m => `<div class="li sm"><span class="sp mut">${dm(m.data)}/${String(m.data).slice(2, 4)}</span><b>${e(m.peso_kg)} kg</b></div>`).join('')}</div>` : ''}</div>` + blocoIcone() + blocoVisual();
 }
 function vAparencia() {
   const atual = cfg('paleta') || 'cronicas';
@@ -1291,8 +1294,10 @@ function vAjuda() {
     ['🗑', 'Lixeira', 'Projeto excluído fica 30 dias na lixeira antes de sumir.'],
     ['📲', 'Instalar', 'No Chrome: menu ⋮ › "Adicionar à tela inicial". Vira app com ícone.'],
     ['🧩', 'Widgets', 'Em Widgets, baixe o app Melhor de Si Widgets, toque em Conectar e escolha os widgets dentro dele.'],
-    ['📊', 'Análises', 'No menu ☰, Análises mostra como estão seus hábitos, gastos, treinos e metas, semana a semana e mês a mês.'],
-    ['🧭', 'Barra de baixo', 'Em Configurações › Organização você escolhe até 5 atalhos.']
+    ['📊', 'Análises', 'No menu ☰ › Categorias. Escolha dia, semana, mês, trimestre, semestre ou ano. Em Finanças, a linha mostra se gastou mais ou menos.'],
+    ['🔔', 'Notificações', 'Em hábitos, projetos e metas: 1, 2, 3 ou quantos horários quiser por dia. Quem toca é o app de widgets, no celular.'],
+    ['💀', 'Modo caveira', 'Em Evolução › Projetos sugeridos. 30 dias seguidos liberam o visual Caveira de Ouro, em Perfil.'],
+    ['🧭', 'Barra de baixo', 'Em Configurações › Organização: de nenhum a 6 atalhos. Tudo continua no menu ☰.']
   ];
   return topo('Ajuda', { voltar: true }) + `<div class="card list">${it.map(([i, t, d]) => `<div class="li" style="align-items:flex-start"><span style="font-size:22px">${i}</span><div><b>${t}</b><div class="sm mut">${d}</div></div></div>`).join('')}</div>`;
 }
@@ -1301,13 +1306,13 @@ function vOrganizacao() {
   const b = barra(), meio = Math.ceil(b.length / 2);
   const seta = (id, n, off, txt, rot) => `<button class="ibtn" style="width:34px;height:34px;${off ? 'opacity:.3' : ''}" data-act="barraMover" data-id="${id}" data-n="${n}" ${off ? 'disabled' : ''} aria-label="${rot}">${txt}</button>`;
   const linha = (id, sub, setas) => {
-    const [t, ic] = ATALHOS[id], on = b.includes(id), cheio = !on && b.length >= 5;
+    const [t, ic] = ATALHOS[id], on = b.includes(id), cheio = !on && b.length >= MAX_BARRA;
     return `<div class="li" style="${cheio ? 'opacity:.55' : ''}"><span class="bico">${ic}</span><div class="sp"><b>${t}</b>${sub ? `<div class="xs mut">${sub}</div>` : ''}</div>
     ${setas || ''}<button class="chip ${on ? 'on' : ''}" data-act="barraTog" data-id="${id}">${on ? (setas ? 'Tirar' : 'Na barra') : 'Colocar'}</button></div>`;
   };
-  return topo('Organização', { voltar: true }) + `<p class="sm mut">Escolha até 5 atalhos pra barra de baixo. O botão + do meio fica sempre.</p>
-  <div class="lbl">Prévia da barra <span class="mut sm">${b.length} de 5</span></div>${navBar('', true)}
-  <div class="lbl">Sua barra, na ordem</div><div class="card list">${b.map((id, i) => linha(id, i < meio ? 'esquerda' : 'direita', seta(id, -1, i === 0, '↑', 'Subir') + seta(id, 1, i === b.length - 1, '↓', 'Descer'))).join('')}</div>
+  return topo('Organização', { voltar: true }) + `<p class="sm mut">Escolha até 6 atalhos pra barra de baixo (3 de cada lado), ou nenhum. O botão + do meio fica sempre e tudo continua no menu ☰.</p>
+  <div class="lbl">Prévia da barra <span class="mut sm">${b.length} de ${MAX_BARRA}</span></div>${navBar('', true)}
+  <div class="lbl">Sua barra, na ordem</div><div class="card list">${b.map((id, i) => linha(id, i < meio ? 'esquerda' : 'direita', seta(id, -1, i === 0, '↑', 'Subir') + seta(id, 1, i === b.length - 1, '↓', 'Descer'))).join('') || '<div class="li sm mut">Nenhum atalho na barra.</div>'}</div>
   ${ATALHOS_GRUPOS.map(([nome, dica, ids]) => `<div class="lbl">${nome} <span class="mut sm">${dica}</span></div><div class="card list">${ids.map(id => linha(id)).join('')}</div>`).join('')}
   <p class="xs mut">Salva sozinho. Vale no celular e no computador.</p>`;
 }
@@ -1395,9 +1400,9 @@ function wProjeto(id) {
   const chk = ds => { const r = acha('Projetos_Checks', ds + '|' + p.id + '|dia'); return !!(r && B(r.feito)); };
   let seq = 0; { let d = chk(hoje) ? hoje : addDays(hoje, -1); while (chk(d) && seq < 2000) { seq++; d = addDays(d, -1); } }
   const mes = hoje.slice(0, 7), nd = +hoje.slice(8), fz = [...Array(nd)].filter((_, i) => chk(mes + '-' + pad(i + 1))).length;
-  const its = T('Projetos_Itens').filter(i => i.projeto_id === p.id && !B(i.feito) && (i.tipo === 'meta' || i.tipo === 'tarefa' || i.tipo === 'episodio' || i.tipo === 'capitulo')).slice(0, 3);
+  const tipos = tiposComCheck(p), its = T('Projetos_Itens').filter(i => i.projeto_id === p.id && !B(i.feito) && tipos.includes(i.tipo)).slice(0, 3);
   return `<div class="card wd" style="--c:${e(c)}"><div class="row">${tileProjeto(p, 40)}<div class="sp" style="min-width:0"><div class="wl">Projeto em foco</div><b>${e(p.nome)}</b>
-  <div class="xs mut">${p.modelo === 'desafio' ? `${seq} ${seq === 1 ? 'dia seguido' : 'dias seguidos'} · ${fz} de ${nd} dias cumpridos` : e(p.proximo_passo ? 'Próximo: ' + p.proximo_passo : STATUS[p.status] || '')}</div></div>
+  <div class="xs mut">${p.modelo === 'desafio' ? `${seq} ${seq === 1 ? 'dia seguido' : 'dias seguidos'} · ${fz} de ${nd} dias cumpridos` : e(p.descricao || STATUS[statusDe(p)])}</div></div>
   ${p.modelo === 'desafio' ? `<button class="ck ${chk(hoje) ? 'on' : ''}" data-act="projCheck" data-id="${e(p.id)}" data-d="${hoje}" aria-label="Check de hoje">✓</button>` : ''}</div>
   ${its.length ? `<div class="chips" style="margin-top:10px">${its.map(i => `<span class="chip">${e(i.titulo)}</span>`).join('')}</div>` : ''}</div>`;
 }
@@ -1462,9 +1467,16 @@ function vContagem() {
 function abrirMenu() {
   const nome = pf('nome') || 'Seu nome', foto = pf('foto_url');
   const it = (h, i, t, s) => `<a class="it" href="#/${h}"><span>${i}</span><div>${t}${s ? `<small>${s}</small>` : ''}</div></a>`;
+  const grupo = (id, ic, titulo, sub, itens, aberta) => `<details class="mgrupo" data-menu="${id}" ${dobraAberta(id, aberta, 'ms_menu') ? 'open' : ''}><summary class="it"><span>${ic}</span><div>${titulo}<small>${sub}</small></div><i class="seta">›</i></summary><div class="msub">${itens}</div></details>`;
+  const categorias = [['inicio', 'O seu dia'], ['saude', 'Treinos, alimentação, água e rotina'], ['evolucao', 'Projetos, metas e hábitos'], ['estudos', 'Trilha, revisão e anotações'], ['financas', 'Gastos, cartões e caixinhas'], ['analises', 'Hábitos, saúde, evolução e finanças']]
+    .map(([k, s]) => it(ATALHOS[k][2], ATALHOS[k][1], ATALHOS[k][0], s)).join('');
+  const nPed = pedidos().filter(p => !p.ok).length;
+  const usuarios = it('pedidos', svgLamparina, 'Pedidos', nPed ? plural(nPed, 'curso pendente', 'cursos pendentes') : 'Cursos pedidos pelos usuários');
   camada(`<div class="drawer"><div class="me"><div class="avatar">${foto ? `<img data-img="${e(foto)}" alt="">` : e(nome[0])}</div><div><b>${e(nome)}</b><div class="xs mut">${e(pf('missao') || 'Sua frase ou missão')}</div></div></div>
-  ${it('perfil', ATALHOS.perfil[1], 'Perfil', 'Nome, foto, missão e dados da dieta')}${it('config', svgP('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4'), 'Configurações', 'Fundo, cores, frases, avisos')}${it('evolucao', ATALHOS.evolucao[1], 'Evolução', 'Projetos, metas e hábitos')}
-  ${it('estudos', ATALHOS.estudos[1], 'Estudos', 'Trilha, revisão e anotações')}${it('pedidos', svgLamparina, 'Pedidos', (n => n ? plural(n, 'curso pendente', 'cursos pendentes') : 'Cursos que você pediu')(pedidos().filter(p => !p.ok).length))}${it('financas', ATALHOS.financas[1], 'Finanças', 'Gastos, cartões e caixinhas')}${it('analises', ATALHOS.analises[1], 'Análises', 'Hábitos, saúde, evolução e finanças')}${it('widgets', ATALHOS.widgets[1], 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', svgP('M12 4v11M7 10l5 5 5-5M5 20h14'), 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', svgP('M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.7M12 17.5v.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0'), 'Ajuda', 'Como usar cada coisa')}
+  ${grupo('cat', IC.proj, 'Categorias', 'Todas as áreas do app', categorias)}
+  ${it('perfil', ATALHOS.perfil[1], 'Perfil', 'Nome, foto, missão e dados da dieta')}${it('config', svgP('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4'), 'Configurações', 'Fundo, cores, frases, avisos')}
+  ${it('widgets', ATALHOS.widgets[1], 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', svgP('M12 4v11M7 10l5 5 5-5M5 20h14'), 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', svgP('M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.7M12 17.5v.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0'), 'Ajuda', 'Como usar cada coisa')}
+  ${usuarios ? grupo('usu', svgP('M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21c0-4 3-6 7-6s7 2 7 6M16 3.500a4 4 0 0 1 0 7.500M18 15.500c2.500.5 4 2.500 4 5.500'), 'Usuários', 'O que vem de quem usa o app', usuarios) : ''}
   <div class="xs mut" style="margin-top:20px;padding:0 6px">Melhor de Si · seus dados ficam no seu Drive</div></div>`, '.drawer');
 }
 function camada(html, sel) {
@@ -1526,8 +1538,8 @@ function folhaHabito(h) {
   <label class="f">Cor</label>${corPicks(h.cor)}
   <label class="f">Frequência</label>${picks('frequencia', [['todo_dia', 'Todo dia'], ['semana', 'Dias da semana'], ['vezes', 'X vezes por semana']], h.frequencia || 'todo_dia')}
   <div data-se="frequencia" data-v="semana" style="${h.frequencia === 'semana' ? '' : 'display:none'};margin-top:10px"><div class="dsel">${DOW.map(d => `<button type="button" class="${dias.includes(d) ? 'on' : ''}" data-act="tog" data-dia="${d}">${DOWL[d][0]}</button>`).join('')}</div></div>
-  <div data-se="frequencia" data-v="vezes" style="${h.frequencia === 'vezes' ? '' : 'display:none'}"><label class="f">Quantas vezes</label><input name="vezes" inputmode="numeric" value="${e(h.vezes || 3)}"></div>
-  <label class="f">Horário da notificação (opcional)</label><input name="lembrete" type="time" value="${e(h.lembrete || '')}">
+  <div data-se="frequencia" data-v="vezes" style="${h.frequencia === 'vezes' ? '' : 'display:none'}"><label class="f">Quantas vezes</label><input name="vezes" inputmode="numeric" value="${e(Math.round(num(h.vezes)) || 3)}"></div>
+  ${campoHorarios(h.lembrete)}
   <div style="height:16px"></div><button class="btn full" data-act="salvarHabito" data-id="${e(h.id || '')}">${h.id ? 'Salvar' : 'Criar hábito'}</button></form>`);
 }
 function folhaLanc(rep) {
@@ -1575,20 +1587,20 @@ document.addEventListener('scroll', ev => {
 document.addEventListener('input', ev => { if (ev.target.name === 'valor' && ev.target.form) resumoRec(ev.target.form); });
 function folhaProjeto(p, tipo) {
   const novo = !p;
-  p = p || { cor: VIVID[projetosVivos().length % 8], emoji: tipo === 'meta' ? '🎯' : '🔥', icone: 'emoji', modelo: 'branco', status: 'ativo', tipo: tipo === 'meta' ? 'meta' : 'projeto' };
+  p = p || { cor: VIVID[projetosVivos().length % 8], emoji: tipo === 'meta' ? '🎯' : '🔥', icone: 'emoji', modelo: 'desafio', status: 'ativo', tipo: tipo === 'meta' ? 'meta' : 'projeto' };
   const ehMeta = (p.tipo || 'projeto') === 'meta';
   folha(`<h2>${novo ? (ehMeta ? 'Nova meta' : 'Novo projeto') : (ehMeta ? 'Editar meta' : 'Editar projeto')}</h2><form onsubmit="return false">
-  <label class="f">O que é</label>${picks('tipo', [['projeto', 'Projeto · vou criar'], ['meta', 'Meta · vou alcançar']], p.tipo || 'projeto')}
+  <input type="hidden" name="tipo" value="${ehMeta ? 'meta' : 'projeto'}">
   <label class="f">Nome</label><input name="nome" value="${e(p.nome || '')}" required>
-  <label class="f">Descrição</label><input name="descricao" value="${e(p.descricao || '')}" placeholder="Uma linha sobre ele">
+  <label class="f">Descrição</label><input name="descricao" value="${e(p.descricao || '')}" placeholder="${ehMeta ? 'Uma linha sobre ela' : 'Uma linha sobre ele'}">
   <label class="f">Ícone</label>${picks('icone', [['letra', 'Letra'], ['emoji', 'Emoji'], ['capa', 'Capa']], p.icone || 'emoji')}
   <div data-se="icone" data-v="emoji" style="${(p.icone || 'emoji') === 'emoji' ? '' : 'display:none'};margin-top:10px">${emojiPicks(p.emoji)}</div>
-  <div style="margin-top:10px"><label class="btn ghost full">🖼 ${p.capa_url ? 'Trocar capa' : 'Escolher capa da galeria'}<input type="file" accept="image/*" hidden data-on="capa"></label><div id="capaPrev" class="xs mut" style="margin-top:6px">${p.capa_url ? 'Já tem capa.' : 'A capa aparece no topo do projeto (opcional).'}</div></div>
+  <div style="margin-top:10px"><label class="btn ghost full">🖼 ${p.capa_url ? 'Trocar capa' : 'Escolher capa da galeria'}<input type="file" accept="image/*" hidden data-on="capa"></label><div id="capaPrev" class="xs mut" style="margin-top:6px">${p.capa_url ? 'Já tem capa.' : (ehMeta ? 'A capa aparece no topo da meta (opcional).' : 'A capa aparece no topo do projeto (opcional).')}</div></div>
   <label class="f">Cor</label>${corPicks(p.cor)}
   <label class="f">Fundo do widget</label>${fundoPicks(p.id ? String(cfg('fundo|' + p.id) || '') : '', p.cor)}
-  ${novo ? `<label class="f">Modelo</label>${picks('modelo', Object.entries(MODELOS).map(([k, m]) => [k, m.emoji + ' ' + m.nome]), 'branco')}<p class="xs mut" id="modDesc">${MODELOS.branco.desc}</p>` : ''}
-  <label class="f">Status</label>${picks('status', Object.entries(STATUS), p.status || 'ativo')}
-  <label class="f">Horário da notificação (opcional)</label><input type="time" name="lembrete" value="${e(p.lembrete || '')}">
+  ${novo ? escolherModelo('desafio') : ''}
+  <label class="f">Status</label>${picks('status', Object.entries(STATUS), statusDe(p))}
+  ${campoHorarios(p.lembrete)}
   <div style="height:16px"></div><button class="btn full" data-act="salvarProjeto" data-id="${e(p.id || '')}">${novo ? 'Criar' : 'Salvar'}</button></form>`);
 }
 function folhaItem(pid, tipo, it) {
@@ -1638,6 +1650,7 @@ const ACT = {
     navigator.clipboard.writeText(chave).then(() => toast('Chave copiada. Cole no app de widgets.'), () => toast('Não deu pra copiar.'));
   },
   anaPer: d => { ST.anaPer = d.v; render(); },
+  anaAno: d => { ST.anaAno = d.v; render(); },
   menu: abrirMenu,
   fechar: fecharTudo,
   voltar: () => { if (history.length > 1) history.back(); else location.hash = '#/inicio'; },
@@ -1652,7 +1665,6 @@ const ACT = {
     mostrarSe(d.n, d.v);
     if (d.n === 'tipo') { const c = el.closest('form').querySelector('[name=categoria]'); if (c) { c.value = ''; el.closest('form').querySelector('[name=sub]').value = ''; el.closest('form').querySelector('.catsel').innerHTML = catRotulo(''); } }
     if (d.n === 'rep') posRodas();
-    if (d.n === 'modelo' && $('#modDesc')) $('#modDesc').textContent = MODELOS[d.v].desc;
     if (d.n === 'icone' && d.v === 'capa') el.closest('form').querySelector('[data-on=capa]').click();
   },
   tog: (d, el) => el.classList.toggle('on'),
@@ -1919,24 +1931,26 @@ const ACT = {
   editProjeto: d => folhaProjeto(T('Projetos').find(p => p.id === d.id)),
   salvarProjeto: d => {
     const f = formDados(); if (!f.nome.trim()) return toast('Dá um nome');
-    const base = d.id ? T('Projetos').find(p => p.id === d.id) : { id: uid('p'), modelo: f.modelo || 'branco', na_inicial: true, criado_em: today(), excluido_em: '' };
+    let modelo = f.modelo || 'branco';
+    if (!d.id && modelo === 'novo') { modelo = criarModelo(f); if (!modelo) return; }
+    const base = d.id ? T('Projetos').find(p => p.id === d.id) : { id: uid('p'), modelo, na_inicial: true, criado_em: today(), excluido_em: '' };
     const row = Object.assign({}, base, { nome: f.nome.trim(), descricao: f.descricao, icone: f.icone, emoji: f.emoji, cor: f.cor, status: f.status, tipo: f.tipo || base.tipo || 'projeto', lembrete: f.lembrete || '' });
     salvarFundo(row.id, f.fundo);
     if (ACT._capa) { putImg('Projetos', row, 'capa_url', ACT._capa); ACT._capa = null; } else put('Projetos', row);
-    fecharTudo(); location.hash = '#/projeto/' + row.id; render();
+    fecharTudo(); location.hash = '#/projeto/' + row.id; render(); mudouProjeto(row.id);
   },
   projStatus: d => { const p = T('Projetos').find(x => x.id === d.id); put('Projetos', Object.assign({}, p, { status: d.v })); render(); },
-  projCheck: d => { const k = d.d + '|' + d.id + '|dia'; const r = acha('Projetos_Checks', k); put('Projetos_Checks', { data: d.d, projeto_id: d.id, item: 'dia', feito: !(r && B(r.feito)) }); render(); },
+  projCheck: d => { const k = d.d + '|' + d.id + '|dia'; const r = acha('Projetos_Checks', k); put('Projetos_Checks', { data: d.d, projeto_id: d.id, item: 'dia', feito: !(r && B(r.feito)) }); render(); conferirCaveira(d.id); },
   projMes: d => { ST.projMes[d.id] = mesAdd(ST.projMes[d.id] || today().slice(0, 7), +d.n); render(); },
   novoItem: d => folhaItem(d.id, d.v),
   editItem: d => { const i = T('Projetos_Itens').find(x => x.id === d.id); folhaItem(i.projeto_id, i.tipo, i); },
   salvarItem: d => {
     const f = formDados(); if (!f.titulo.trim()) return;
     const base = d.id ? T('Projetos_Itens').find(x => x.id === d.id) : { id: uid('i'), projeto_id: d.p, tipo: d.v, feito: false, data: today(), ordem: T('Projetos_Itens').filter(i => i.projeto_id === d.p).length + 1 };
-    put('Projetos_Itens', Object.assign({}, base, { titulo: f.titulo.trim(), conteudo: f.conteudo, prazo: f.prazo })); fecharTudo(); render();
+    put('Projetos_Itens', Object.assign({}, base, { titulo: f.titulo.trim(), conteudo: f.conteudo, prazo: f.prazo })); fecharTudo(); render(); mudouProjeto(base.projeto_id);
   },
   itemFeito: d => { const i = T('Projetos_Itens').find(x => x.id === d.id); put('Projetos_Itens', Object.assign({}, i, { feito: !B(i.feito) })); render(); },
-  tirarItem: d => { apaga('Projetos_Itens', T('Projetos_Itens').find(x => x.id === d.id)); fecharTudo(); render(); },
+  tirarItem: d => { const i = T('Projetos_Itens').find(x => x.id === d.id); if (!i) return; apaga('Projetos_Itens', i); fecharTudo(); render(); mudouProjeto(i.projeto_id); },
   lixoProjeto: d => { const p = T('Projetos').find(x => x.id === d.id); put('Projetos', Object.assign({}, p, { excluido_em: today() })); location.hash = '#/evolucao/' + (p.tipo === 'meta' ? 'meta' : 'proj'); toast('Foi pra lixeira (30 dias)'); },
   restaurarProjeto: d => { const p = T('Projetos').find(x => x.id === d.id); put('Projetos', Object.assign({}, p, { excluido_em: '' })); render(); toast('Projeto restaurado'); },
   apagarProjeto: d => folha(`<h2>Apagar de vez?</h2><p class="mut">Não dá pra desfazer.</p><button class="btn danger full" data-act="apagarProjetoOk" data-id="${e(d.id)}">Apagar</button>`),
@@ -1968,17 +1982,6 @@ const ACT = {
     localStorage.setItem(LSC, JSON.stringify({ url, k })); DB.meta.erro = ''; salvar();
     toast('Sincronizando…'); sync().then(() => { toast(DB.meta.erro ? 'Erro: ' + DB.meta.erro : 'Conectado! ✅'); render(); });
   },
-  testeZap: async () => {
-    const c = conn(); if (!c.url) return toast('Conecte a planilha primeiro');
-    await sync();
-    try { const j = await (await fetch(c.url, { method: 'POST', body: JSON.stringify({ k: c.k, acao: 'teste_aviso' }) })).json(); toast(j.ok ? 'Mandei! Olha as notificações 💀' : 'Não foi: ' + j.erro); }
-    catch (err) { toast('Sem internet agora'); }
-  },
-  gerarCanal: () => {
-    const abc = 'abcdefghijkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(20));
-    setCfg('ntfy_topico', 'ms-' + Array.from(r, x => abc[x % abc.length]).join(''));
-    render(); sync(); toast('Canal criado! Agora é só assinar no ntfy');
-  },
   temaFrase: d => {
     if (!d.v) setCfg('frase_temas', '');
     else { const ts = temasEscolhidos(); setCfg('frase_temas', (ts.includes(d.v) ? ts.filter(x => x !== d.v) : ts.concat(d.v)).join(',')); }
@@ -1986,9 +1989,9 @@ const ACT = {
   },
   barraTog: d => {
     let b = barra().slice();
-    if (b.includes(d.id)) { if (b.length <= 1) return toast('Deixe pelo menos 1 atalho'); b = b.filter(x => x !== d.id); }
-    else { if (b.length >= 5) return toast('Tire um pra colocar este'); b.push(d.id); }
-    setCfg('est|barra', '1'); setCfg('barra', b.join(',')); render();
+    if (b.includes(d.id)) b = b.filter(x => x !== d.id);
+    else { if (b.length >= MAX_BARRA) return toast('Tire um pra colocar este'); b.push(d.id); }
+    setCfg('est|barra', '1'); setCfg('barra', b.join(',') || 'nenhum'); render();
   },
   barraMover: d => { const b = barra().slice(), i = b.indexOf(d.id), j = i + +d.n; if (i < 0 || j < 0 || j >= b.length) return; [b[i], b[j]] = [b[j], b[i]]; setCfg('est|barra', '1'); setCfg('barra', b.join(',')); render(); },
   ctTab: d => { ST.ctTab = d.v; ST.ctSel = null; render(); },
@@ -2048,8 +2051,8 @@ const ON = {
   }
 };
 
-Object.assign(ACT, EST_ACT, LEMBRETE_ACT);
-Object.assign(ON, LEMBRETE_ON);
+Object.assign(ACT, EST_ACT, LEMBRETE_ACT, PROJETO_ACT);
+Object.assign(ON, LEMBRETE_ON, PROJETO_ON);
 
 document.addEventListener('click', ev => {
   if (ev.target.closest('.drawer a')) setTimeout(fecharTudo, 0);
@@ -2087,26 +2090,6 @@ function linhaBarra(nome, v, tot, cor, dir) {
 }
 const brl0 = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const numero = (v, rot, sub) => `<div class="kpi"><b>${v}</b><span>${rot}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
-function anaFinancas() {
-  const L = lancs(), mesAt = today().slice(0, 7);
-  if (!L.length) return vazio('Lance gastos em Finanças pra ver as análises.');
-  const meses = [...Array(6)].map((_, i) => mesAdd(mesAt, i - 5));
-  const tot = (m, ent) => L.filter(l => String(l.data).slice(0, 7) === m && (l.tipo === 'entrada') === ent).reduce((s, l) => s + num(l.valor), 0);
-  const sai = meses.map(m => tot(m, false)), ent = meses.map(m => tot(m, true));
-  const curto = v => v >= 1000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' : Math.round(v);
-  const atual = sai[5], ant = sai[4], media3 = (sai[2] + sai[3] + sai[4]) / 3;
-  const varia = ant ? Math.round((atual - ant) / ant * 100) : null;
-  const pc = {}; L.filter(l => String(l.data).slice(0, 7) === mesAt && l.tipo !== 'entrada').forEach(l => { const c = l.categoria || 'Outros'; pc[c] = (pc[c] || 0) + num(l.valor); });
-  const pcAnt = {}; L.filter(l => String(l.data).slice(0, 7) === meses[4] && l.tipo !== 'entrada').forEach(l => { const c = l.categoria || 'Outros'; pcAnt[c] = (pcAnt[c] || 0) + num(l.valor); });
-  const cats = Object.entries(pc).sort((a, b) => b[1] - a[1]);
-  return `<div class="kpis">${numero(brl0(atual), 'gasto em ' + MESES[+mesAt.slice(5) - 1], varia === null ? '' : `<span class="${varia > 0 ? 'neg' : 'pos'}">${varia > 0 ? '▲' : '▼'} ${Math.abs(varia)}% vs ${MESES[+meses[4].slice(5) - 1]}</span>`)}${numero(brl0(media3), 'média dos 3 meses antes')}${numero(brl0(ent[5] - atual), 'sobra do mês', 'entradas − saídas')}</div>
-  <div class="lbl">Saídas mês a mês</div><div class="card">${barras(meses.map((m, i) => [MESES[+m.slice(5) - 1].slice(0, 3), sai[i], i === 5 ? 'var(--pri)' : 'var(--line2)', curto(sai[i])]))}</div>
-  <div class="lbl">Entradas mês a mês</div><div class="card">${barras(meses.map((m, i) => [MESES[+m.slice(5) - 1].slice(0, 3), ent[i], i === 5 ? 'var(--pos)' : 'var(--line2)', curto(ent[i])]))}</div>
-  <div class="lbl">Por categoria · ${MESES[+mesAt.slice(5) - 1]}</div><div class="card">${cats.length ? cats.map(([c, v]) => {
-    const a = pcAnt[c] || 0, d = a ? Math.round((v - a) / a * 100) : null;
-    return linhaBarra(`${e(c)}${d === null ? '' : `<span class="xs ${d > 0 ? 'neg' : 'pos'}"> ${d > 0 ? '▲' : '▼'}${Math.abs(d)}%</span>`}`, v, atual, corCat(c), brl(v));
-  }).join('') : '<div class="sm mut">Nenhum gasto este mês ainda.</div>'}</div>`;
-}
 function anaTreinos() {
   const R = T('Treino_Registro'), hoje = today(), ts = T('Treinos');
   if (!ts.length) return vazio('Monte seus treinos em Saúde › Treinos pra ver as análises.');
@@ -2126,22 +2109,22 @@ function anaTreinos() {
   <div class="lbl">Mais feitos</div><div class="card">${lista.length ? lista.map(([t, n]) => linhaBarra(e(t.nome), n, totT, t.cor || corDe(t.id), n + (n === 1 ? ' vez' : ' vezes'))).join('') : '<div class="sm mut">Nenhum treino registrado ainda.</div>'}</div>`;
 }
 function anaMetas() {
-  const ps = projetosVivos().filter(p => p.status !== 'concluido');
+  const ps = projetosVivos();
   if (!ps.length) return vazio('Crie projetos ou metas em Evolução pra ver as análises.');
   const hoje = today(), I = T('Projetos_Itens'), C = T('Projetos_Checks');
   const info = p => {
-    const its = I.filter(i => i.projeto_id === p.id), f = its.filter(i => B(i.feito)).length;
+    const its = I.filter(i => i.projeto_id === p.id && ehEtapa(i)), f = its.filter(i => B(i.feito)).length;
     const cks = C.filter(c => c.projeto_id === p.id && B(c.feito)).map(c => c.data).sort();
     const ult = cks.length ? cks[cks.length - 1] : '';
     let seq = 0; { const chk = d => cks.includes(d); let d = chk(hoje) ? hoje : addDays(hoje, -1); while (chk(d) && seq < 2000) { seq++; d = addDays(d, -1); } }
-    return { p, tot: its.length, f, ult, seq, parado: p.status === 'ativo' && p.modelo === 'desafio' && (!ult || diasAte(ult) < -7) };
+    return { p, tot: its.length, f, ult, seq, parado: statusDe(p) === 'ativo' && p.modelo === 'desafio' && (!ult || diasAte(ult) < -7) };
   };
-  const L = ps.map(info), conc = projetosVivos().filter(p => p.status === 'concluido').length;
-  const ativos = L.filter(x => x.p.status === 'ativo'), parados = L.filter(x => x.parado || x.p.status === 'pausado');
+  const L = ps.map(info);
+  const ativos = L.filter(x => statusDe(x.p) === 'ativo'), parados = L.filter(x => x.parado || statusDe(x.p) === 'pausado');
   const card = x => { const c = x.p.cor || corDe(x.p.id);
-    const dir = x.p.modelo === 'desafio' ? `${x.seq} seguidos` : x.tot ? `${x.f} de ${x.tot}` : STATUS[x.p.status] || '';
+    const dir = x.p.modelo === 'desafio' ? `${x.seq} seguidos` : x.tot ? `${x.f} de ${x.tot}` : STATUS[statusDe(x.p)];
     return linhaBarra(`${e(x.p.emoji || '')} ${e(x.p.nome)}<span class="xs mut"> · ${(x.p.tipo || 'projeto') === 'meta' ? 'meta' : 'projeto'}${x.ult ? ' · último check ' + dm(x.ult) : ''}</span>`, x.p.modelo === 'desafio' ? Math.min(30, x.seq) : x.f, x.p.modelo === 'desafio' ? 30 : x.tot, c, dir); };
-  return `<div class="kpis">${numero(ativos.length, 'ativos')}${numero(conc, 'concluídos')}${numero(parados.length, 'parados ou pausados')}</div>
+  return `<div class="kpis">${numero(ativos.length, 'ativos')}${numero(L.filter(x => statusDe(x.p) === 'pausado').length, 'pausados')}${numero(L.filter(x => x.parado).length, 'sem check há 7 dias')}</div>
   <div class="lbl">Andamento</div><div class="card">${L.filter(x => !parados.includes(x)).map(card).join('') || '<div class="sm mut">Nada andando agora.</div>'}</div>
   ${parados.length ? `<div class="lbl">Parados</div><div class="card">${parados.map(card).join('')}<p class="xs mut" style="margin:10px 0 0">Pausados, ou desafios sem check há mais de uma semana.</p></div>` : ''}`;
 }
@@ -2159,11 +2142,9 @@ function diasDoPeriodo(p) {
 }
 const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 const rosca = (p, sub) => `<div class="card anel-card"><div class="anel" style="background:conic-gradient(var(--pri) 0 ${p}%,rgba(255,255,255,.07) ${p}% 100%)"><div><b>${p}%</b><span>cumprido</span></div></div><div class="sm mut">${sub}</div></div>`;
-function anaHab(dias) {
-  const hs = habitosAtivos();
-  if (!hs.length) return vazio('Crie hábitos em Evolução pra ver as análises.');
+function linhasHab(dias) {
   const reg = T('Habitos_Registro');
-  const linhas = hs.map(h => {
+  return habitosAtivos().map(h => {
     const datas = reg.filter(r => r.habito_id === h.id && B(r.feito)).map(r => String(r.data)).sort();
     let ini = String(h.criado_em || '').slice(0, 10) || datas[0] || today(); if (datas[0] && datas[0] < ini) ini = datas[0];
     let plan = 0, fz = 0, imp = 0;
@@ -2178,6 +2159,12 @@ function anaHab(dias) {
     } else dias.forEach(d => { if (d < ini) return; const ok = feito(h.id, d); if (!doDia(h, d) && !ok) return; plan++; if (ok) fz++; else if (imprevisto(h.id, d)) imp++; });
     return { h, plan, fz, imp };
   }).sort((a, b) => b.fz - a.fz);
+}
+const somaPlano = l => ({ plan: l.reduce((t, x) => t + x.plan, 0), fz: l.reduce((t, x) => t + x.fz, 0) });
+const contaHab = dias => somaPlano(linhasHab(dias));
+function anaHab(dias) {
+  if (!habitosAtivos().length) return vazio('Crie hábitos em Evolução pra ver as análises.');
+  const linhas = linhasHab(dias);
   const plan = linhas.reduce((t, x) => t + x.plan, 0), fz = linhas.reduce((t, x) => t + x.fz, 0);
   return rosca(pct(fz, plan), `${fz} de ${plural(plan, 'marcação', 'marcações')}`) + `<div class="lbl">Mais praticados</div><div class="card">${linhas.map(x => {
     const p = pct(x.fz, x.plan), q = Math.min(100 - p, pct(x.imp, x.plan));
@@ -2185,18 +2172,25 @@ function anaHab(dias) {
     <div class="stk"><i style="width:${p}%;background:${e(x.h.cor || corDe(x.h.id))}"></i><i style="width:${q}%;background:#8E8A86"></i></div>
     <div class="xs mut" style="margin-top:6px">${p}% feito · ${q}% imprevisto</div></div>`; }).join('')}</div>`;
 }
-function anaSaude(dias) {
+function contaSaude(dias) {
   const TR = T('Treino_Registro'), RR = T('Refeicoes_Registro');
   const plano = T('Refeicoes_Plano').filter(r => B(r.ativo) || r.ativo === '');
   const treinou = new Set(TR.map(r => String(r.data)));
   const comeu = RR.filter(r => B(r.feito) && !B(r.fora_do_plano) && r.refeicao_id !== 'agua');
   const iniT = [...treinou].sort()[0] || today(), iniR = comeu.map(r => String(r.data)).sort()[0] || today();
-  const ids = new Set(plano.map(r => r.id)), no = new Set(dias);
+  const ids = new Set(plano.map(r => r.id));
   let plan = 0, fz = 0;
   dias.forEach(d => {
     if (d >= iniT && treinoDoDia(d)) { plan++; if (treinou.has(d)) fz++; }
     if (d >= iniR) { plan += plano.length; fz += comeu.filter(r => String(r.data) === d && ids.has(r.refeicao_id)).length; }
   });
+  return { plan, fz };
+}
+function anaSaude(dias) {
+  const TR = T('Treino_Registro'), RR = T('Refeicoes_Registro');
+  const plano = T('Refeicoes_Plano').filter(r => B(r.ativo) || r.ativo === '');
+  const comeu = RR.filter(r => B(r.feito) && !B(r.fora_do_plano) && r.refeicao_id !== 'agua');
+  const no = new Set(dias), { plan, fz } = contaSaude(dias);
   const M = [['Proteína', '#FF4D5E', r => num((T('Refeicoes_Plano').find(x => x.id === r.refeicao_id) || {}).proteina_g)], ['Carboidrato', '#FFB703', r => num(macro(r.refeicao_id).c)], ['Gordura', '#3A86FF', r => num(macro(r.refeicao_id).g)]].map(([nome, cor, g]) => {
     const rs = comeu.filter(r => no.has(String(r.data)) && g(r) > 0);
     return { nome, cor, g: rs.reduce((t, r) => t + g(r), 0), dias: new Set(rs.map(r => String(r.data))).size };
@@ -2207,10 +2201,17 @@ function anaSaude(dias) {
     ${M.slice().sort((a, b) => b.g - a.g).map(m => `<div class="row sm" style="margin-top:10px"><i class="pt" style="background:${m.cor}"></i><span class="sp">${m.nome}</span><span class="mut">${plural(m.dias, 'dia', 'dias')}</span><b>${pct(m.g, tot)}%</b></div>`).join('')}`
     : '<div class="sm mut">Marque as refeições do plano, com proteína, carboidrato e gordura, pra ver o gráfico.</div>'}</div>` + (T('Treinos').length ? `<div class="lbl">Treinos</div>${anaTreinos()}` : '');
 }
+// dias em que algum projeto ou meta andou
+function diasMexidos(dias) {
+  const ps = projetosVivos(), no = new Set(dias), d = new Set();
+  T('Projetos_Checks').filter(c => B(c.feito) && no.has(String(c.data)) && ps.some(p => p.id === c.projeto_id)).forEach(c => d.add(String(c.data)));
+  dias.forEach(x => { if (ps.some(p => cfg('mex|' + x + '|' + p.id))) d.add(x); });
+  return d.size;
+}
 function anaEvo(dias) {
   const ps = projetosVivos();
   if (!ps.length) return vazio('Crie projetos ou metas em Evolução pra ver as análises.');
-  const its = T('Projetos_Itens').filter(i => ps.some(p => p.id === i.projeto_id)), f = its.filter(i => B(i.feito)).length;
+  const its = T('Projetos_Itens').filter(i => ehEtapa(i) && ps.some(p => p.id === i.projeto_id)), f = its.filter(i => B(i.feito)).length;
   const no = new Set(dias);
   const L = ps.map(p => {
     const d = new Set(T('Projetos_Checks').filter(c => c.projeto_id === p.id && B(c.feito) && no.has(String(c.data))).map(c => String(c.data)));
@@ -2226,15 +2227,17 @@ function anaImprevistos(dias) {
 }
 function vAnalises(aba) {
   aba = ['hab', 'saude', 'rot', 'evo', 'fin'].includes(aba) ? aba : (ST.anaAba || 'hab'); ST.anaAba = aba;
-  const per = ST.anaPer || 'mes', dias = diasDoPeriodo(per);
+  const per = ST.anaPer || 'mes', dias = diasDoPeriodo(per), modoAno = ST.anaAno || 'mes', porMes = per === 'ano' && modoAno === 'mes';
   const tabs = `<div class="tabs cinco">${[['hab', 'Hábitos'], ['saude', 'Saúde'], ['rot', 'Rotina'], ['evo', 'Evolução'], ['fin', 'Finanças']].map(([id, n]) => `<a href="#/analises/${id}" class="${aba === id ? 'on' : ''}">${n}</a>`).join('')}</div>`;
-  const chips = aba === 'fin' ? '' : `<div class="pers">${PERIODOS.map(([id, n]) => `<button class="chip ${per === id ? 'on' : ''}" data-act="anaPer" data-v="${id}">${n}</button>`).join('')}</div>`;
-  const corpo = aba === 'fin' ? anaFinancas() : { hab: anaHab, saude: anaSaude, rot: anaRotina, evo: anaEvo }[aba](dias) + anaImprevistos(dias);
+  const chips = `<div class="pers">${PERIODOS.map(([id, n]) => `<button class="chip ${per === id ? 'on' : ''}" data-act="anaPer" data-v="${id}">${n}</button>`).join('')}</div>`
+    + (per === 'ano' ? `<div class="chips anomodo">${[['ano', 'Por ano'], ['mes', 'Por mês']].map(([id, n]) => `<button class="chip ${modoAno === id ? 'on' : ''}" data-act="anaAno" data-v="${id}">${n}</button>`).join('')}</div>` : '');
+  const detalhe = aba === 'fin' ? '' : { hab: anaHab, saude: anaSaude, rot: anaRotina, evo: anaEvo }[aba](dias) + anaImprevistos(dias);
+  const corpo = aba === 'fin' ? anaFinancas(per, modoAno) : porMes ? porMesDoAno(aba) + `<div class="pormes">${detalhe}</div>` : detalhe;
   return topo('Análises') + tabs + chips + corpo + '<div style="height:16px"></div>';
 }
 
 /* ---------- roteador ---------- */
-const VIEWS = { inicio: vInicio, saude: vSaude, habito: vHabito, treino: vTreino, treinar: vTreinar, financas: vFinancas, categorias: vCategorias, cartoes: vCartoes, contas: vContas, caixinhas: vCaixinhas, evolucao: vEvolucao, projetos: () => vEvolucao('proj'), projeto: vProjeto, organizacao: vOrganizacao, widgets: vWidgets, contagem: vContagem, analises: vAnalises, lixeira: vLixeira, perfil: vPerfil, aparencia: vAparencia, config: vConfig, backup: vBackup, ajuda: vAjuda, estudos: vEstudos, pedidos: vPedidos, aula: vAula, nota: vNota };
+const VIEWS = { sugerido: vSugerido, inicio: vInicio, saude: vSaude, habito: vHabito, treino: vTreino, treinar: vTreinar, financas: vFinancas, categorias: vCategorias, cartoes: vCartoes, contas: vContas, caixinhas: vCaixinhas, evolucao: vEvolucao, projetos: () => vEvolucao('proj'), projeto: vProjeto, organizacao: vOrganizacao, widgets: vWidgets, contagem: vContagem, analises: vAnalises, lixeira: vLixeira, perfil: vPerfil, aparencia: vAparencia, config: vConfig, backup: vBackup, ajuda: vAjuda, estudos: vEstudos, pedidos: vPedidos, aula: vAula, nota: vNota };
 const MODO = new URLSearchParams(location.search).get('w'), WID = new URLSearchParams(location.search).get('id') || '';
 function render() {
   const app = $('#app');
@@ -2244,7 +2247,7 @@ function render() {
   app.innerHTML = v(a ? decodeURIComponent(a) : a, b);
   const nav = document.querySelector('body > nav.bn'); const html = navBar(VIEWS[r] ? location.hash.replace(/^#\/?/, '') : 'inicio');
   if (nav) nav.outerHTML = html; else document.body.insertAdjacentHTML('beforeend', html);
-  pintaDieta(); hidratar(); statusSync(); ajustaRosca(); estAoDesenhar(r);
+  pintaDieta(); hidratar(); statusSync(); ajustaRosca(); estAoDesenhar(r); limitar7();
 }
 /* ---------- início ---------- */
 (function iniciar() {

@@ -498,3 +498,85 @@ body.naaula #estduvida{bottom:calc(78px + env(safe-area-inset-bottom))}
 .fundo-claro .top{background:rgba(16,14,16,.66)}
 /* o topo deixa o fundo aparecer */
 .top{background:color-mix(in srgb,var(--bg) 35%,transparent)}
+
+/* atalhos de 0 a 6 */
+nav.bn a{flex:1}
+nav.bn a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav.bn.cheia{padding-left:4px;padding-right:4px}
+nav.bn.cheia a{font-size:9.5px}
+nav.bn.cheia a svg{width:22px;height:22px}
+nav.bn.vazia{background:none;border:0;backdrop-filter:none;pointer-events:none}
+nav.bn.vazia .plus{pointer-events:auto}
+nav.bn.vazia.prev{background:var(--nav);border:1px solid var(--line)}
+
+/* menu com listas */
+.mgrupo summary{list-style:none;cursor:pointer}
+.mgrupo summary::-webkit-details-marker{display:none}
+.drawer summary.it{display:flex;align-items:center;gap:14px;padding:13px 6px;border-radius:12px;font-weight:500}
+.drawer summary.it>span{width:26px;text-align:center}
+.drawer summary.it span svg{width:22px;height:22px;color:var(--acc);vertical-align:middle}
+.drawer summary.it small{display:block;color:var(--mut);font-weight:400;font-size:12px}
+.drawer summary .seta{margin-left:auto}
+.mgrupo .seta,.dobrinha .seta{font-style:normal;color:var(--mut);transition:transform .15s;display:inline-block}
+.mgrupo[open]>summary .seta,.dobrinha[open]>summary .seta{transform:rotate(90deg)}
+.msub{margin:0 0 6px 18px;padding-left:14px;border-left:1px solid var(--line)}
+.drawer .msub a.it{padding:9px 4px}
+.drawer .msub a.it small{display:none}
+
+/* horários, modelos, listas e anexos */
+.hrs input[type=time],.hrs input[type=number]{width:100%}
+.emo{max-height:232px;overflow:auto}
+.mods{display:grid;gap:8px}
+.mod{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--tx);font:inherit}
+.mod.on{border-color:var(--acc);background:var(--card2)}
+.mod-ico{font-size:22px;flex:none}
+.mod small{display:block;color:var(--mut);font-size:12px;line-height:1.35}
+.linkbt{background:none;border:0;color:var(--mut);text-decoration:underline;font-size:12px;padding:8px 0}
+.dobrinha{margin-bottom:8px}
+.dobrinha summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;padding:6px 4px;font-size:14px;font-weight:600}
+.dobrinha summary::-webkit-details-marker{display:none}
+.dobrinha summary b{margin-left:auto;font-size:12px;color:var(--mut);font-weight:600}
+.dobrinha .vazia{padding:0 4px 4px}
+.rola7{overflow-y:auto}
+.lbl-acoes{display:inline-flex;gap:14px}
+.lbl-acoes label{cursor:pointer;text-transform:none;letter-spacing:0;color:var(--acc);font-size:13px}
+.li .mini{width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--card2);flex:none}
+.li .anx{font-size:20px;flex:none}
+.cortar{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sugeridos{margin-bottom:12px;align-items:center}
+.cav{text-align:center}
+.cav-ico{font-size:52px}
+.quantos{margin-top:8px;font-size:14px}
+.quantos b{font-size:22px;color:var(--acc)}
+
+/* visual Caveira de Ouro */
+body.ouro #bg{background-image:radial-gradient(circle at 50% -10%,rgba(255,209,102,.22),transparent 55%),radial-gradient(circle at 100% 100%,rgba(138,106,18,.25),transparent 45%)}
+body.ouro .card{border-color:rgba(255,209,102,.28)}
+body.ouro .top .ttl{color:var(--acc)}
+
+/* análises */
+.grl{width:100%;height:auto;display:block;overflow:visible}
+.grl text{text-anchor:middle;fill:var(--tx);font-size:10.5px}
+.grl .gl{fill:var(--mut)}
+.grl .gl.on{fill:var(--tx);font-weight:700}
+.grl .gp{font-size:9.5px;font-weight:700}
+.grl .gp.pos{fill:#06D6A0}
+.grl .gp.neg{fill:#FF4D5E}
+.grl.denso text{font-size:8.5px}
+.grl.denso .gp{font-size:7.5px}
+.grl .fio{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.grl .bolas circle{fill:var(--tx);stroke:inherit;stroke-width:2}
+.donut{display:block;width:200px;margin:0 auto 12px}
+.donut text{text-anchor:middle;fill:var(--tx)}
+.donut .t{font-weight:700}
+.donut .s{fill:var(--mut);font-size:12px}
+.catl{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.catl b{white-space:nowrap}
+.catl .mut{width:38px;text-align:right;font-size:12px}
+.anomodo{margin:-4px 0 12px;justify-content:center}
+.pormes .anel-card{display:none}
+
+/* linhas compridas não empurram o botão pra fora da tela */
+.list .li .sp{min-width:0}
+.list .li .ibtn{flex:none}
+.li input[data-f=limite_mensal]{width:94px!important;flex:none}
