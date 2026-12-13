@@ -155,7 +155,7 @@ function vAula(id) {
 function popAula(c) {
   return AULA.pop.certo
     ? `<div class="est-pop bom" role="status"><h2>${e(AULA.pop.titulo)}</h2><p>${e(c[5])}</p><button class="btn full" data-act="estProx">Continuar</button></div>`
-    : `<div class="est-pop quase" role="status"><h2>Quase! Bora entender</h2><p>${e(c[5])}</p><p class="sm">Essa pergunta fica na Revisão.</p><button class="btn full" data-act="estFechaPop">Entendi, tentar de novo</button></div>`;
+    : `<div class="est-pop quase" role="status"><h2>Quase! Bora entender</h2><p>${e(c[5])}</p><p class="sm">Essa pergunta fica na Revisão. <button data-act="estDuvida" style="text-decoration:underline;font-weight:700">Ainda com dúvida?</button></p><button class="btn full" data-act="estFechaPop">Entendi, tentar de novo</button></div>`;
 }
 function vFimAula() {
   const rev = AULA.id === 'rev', [s, l] = rev ? [0, 0] : AULA.id.split('.').map(Number);
@@ -217,6 +217,48 @@ function aplicarIcone() {
   set('link[rel=icon]', up ? 'icon-up-192.png' : 'icon-192.png');
   set('link[rel=apple-touch-icon]', up ? 'icon-up-192.png' : 'icon-192.png');
 }
+
+/* ---------- dúvidas: leva o conteúdo junto pra perguntar ao Claude ---------- */
+const textoPuro = h => semTags(String(h).replace(/<br\s*\/?>/g, ' '));
+function cartaEmTexto(c, i) {
+  if (c[0] === 'q') return `Cartão ${i + 1} (pergunta): ${c[1]} Opções: ${[c[2], c[3], c[4]].join(' / ')}. Resposta certa: ${c[2]}. Explicação: ${c[5]}`;
+  return `Cartão ${i + 1}: ${c[1]}. ${textoPuro(c[2])}`;
+}
+const comAula = s => [...Array(aulasNa(s))].map((_, i) => i + 1).filter(l => CURSO_AULAS[s + '.' + l]);
+function ondeEstou() {
+  if (AULA && !AULA.fim) { const [s, l, i] = AULA.chaves[AULA.i].split('.').map(Number); return { s, l, i }; }
+  const s = ST.estAberta && comAula(ST.estAberta).length ? ST.estAberta : 1;
+  const l = comAula(s).find(x => !aulaFeita(s, x)) || 1;
+  return { s, l, i: -1 };
+}
+function folhaDuvida(o, texto = '') {
+  const cartas = CURSO_AULAS[o.s + '.' + o.l] || [];
+  const op = (v, t, at) => `<option value="${v}" ${v === at ? 'selected' : ''}>${e(t)}</option>`;
+  folha(`<h2>Qual é a sua dúvida?</h2><form id="estDuvida" onsubmit="return false">
+    <label class="f">Sessão</label><select name="s" data-duvida="s">${CURSO_SESSOES.map((x, i) => comAula(i + 1).length ? op(i + 1, `${i + 1} · ${x.n}`, o.s) : '').join('')}</select>
+    <label class="f">Aula</label><select name="l" data-duvida="l">${comAula(o.s).map(l => op(l, `${l} · ${CURSO_SESSOES[o.s - 1].aulas[l - 1]}`, o.l)).join('')}</select>
+    <label class="f">Cartão</label><select name="i" data-duvida="i">${op(-1, 'A aula toda', o.i)}${cartas.map((c, i) => op(i, `${i + 1} · ${c[1]}`, o.i)).join('')}</select>
+    <label class="f">O que você não entendeu?</label><textarea name="txt" placeholder="Ex.: não entendi por que deu 242">${e(texto)}</textarea>
+    <div style="height:12px"></div><button class="btn full" data-act="estMandar" data-v="enviar">Perguntar ao Claude</button>
+    <div style="height:8px"></div><button class="btn ghost full" data-act="estMandar" data-v="copiar">Só copiar a pergunta</button>
+    <p class="xs mut">A pergunta vai com o texto da aula junto, pra resposta ser sobre o que você leu.</p></form>`);
+}
+function textoDuvida(s, l, i, duvida) {
+  const cartas = CURSO_AULAS[s + '.' + l] || [];
+  const trecho = i >= 0 && cartas[i] ? cartaEmTexto(cartas[i], i) : cartas.map(cartaEmTexto).join('\n');
+  return `Tenho uma dúvida no curso de Investimentos do meu app Melhor de Si.\nSessão ${s} (${CURSO_SESSOES[s - 1].n}), aula ${l} (${CURSO_SESSOES[s - 1].aulas[l - 1]})${i >= 0 ? `, cartão ${i + 1}` : ''}.\n\nO que o app diz:\n${trecho}\n\nMinha dúvida: ${duvida}\n\nMe explica de um jeito simples, com um exemplo.`;
+}
+function botaoDuvida(mostra) {
+  let bt = $('#estduvida');
+  if (!mostra) { if (bt) bt.remove(); return; }
+  if (!bt) { bt = document.createElement('button'); bt.id = 'estduvida'; bt.dataset.act = 'estDuvida'; bt.setAttribute('aria-label', 'Tirar uma dúvida'); bt.textContent = '?'; document.body.appendChild(bt); }
+}
+document.addEventListener('change', ev => {
+  const el = ev.target; if (!el.dataset || !el.dataset.duvida) return;
+  const f = el.form, s = +f.s.value, campo = el.dataset.duvida;
+  if (campo === 'i') return;
+  folhaDuvida({ s, l: campo === 's' ? comAula(s)[0] : +f.l.value, i: -1 }, f.txt.value);
+});
 
 /* ---------- anotações ---------- */
 let NOTA = null, timerNota = null;
@@ -312,6 +354,14 @@ function apagaLinha() {
 
 /* ---------- ações ---------- */
 const EST_ACT = {
+  estDuvida: () => folhaDuvida(ondeEstou()),
+  estMandar: d => {
+    const f = $('#estDuvida'), duvida = f.txt.value.trim(); if (!duvida) return toast('Escreve a sua dúvida');
+    const txt = textoDuvida(+f.s.value, +f.l.value, +f.i.value, duvida);
+    const copiar = () => navigator.clipboard.writeText(txt).then(() => toast('Pergunta copiada. Cole no Claude.'), () => folha(`<h2>Copie a pergunta</h2><textarea readonly style="min-height:200px">${e(txt)}</textarea>`));
+    if (d.v === 'enviar' && navigator.share) navigator.share({ text: txt }).then(fecharTudo, err => { if (err.name !== 'AbortError') copiar(); });
+    else copiar();
+  },
   estIr: d => {
     if (d.v.startsWith('aula/')) { AULA = null; if (location.hash.startsWith('#/aula/')) return location.replace('#/' + d.v); ST.estVeio = true; }
     location.hash = '#/' + d.v;
@@ -446,6 +496,7 @@ function estAoDesenhar(rota) {
   document.body.classList.toggle('naaula', rota === 'aula' && !!AULA);
   if (rota !== 'aula') { AULA = null; $$('.est-confete').forEach(x => x.remove()); }
   estFundo();
+  botaoDuvida((rota === 'aula' && !!AULA && !AULA.fim) || /^#\/estudos\/inv/.test(location.hash));
 }
 window.addEventListener('hashchange', () => { if (NOTA && !location.hash.startsWith('#/nota/')) { salvaNota(); NOTA = null; } });
 window.addEventListener('pagehide', () => salvaNota());
