@@ -465,3 +465,9 @@ body.naaula #estduvida{bottom:calc(78px + env(safe-area-inset-bottom))}
 .card.list.quad .rtx{flex-direction:column;align-items:flex-start;gap:4px;width:100%}
 .card.list.quad>.rli{flex-direction:row;flex-wrap:wrap;align-content:space-between;justify-content:flex-end;align-items:center}
 .card.list.quad>.rli .rtx{flex:none}
+
+/* ---------- pedidos ---------- */
+.pedok{text-align:center}
+.pedok>svg{width:54px;height:54px;color:var(--acc);margin:4px auto 10px;display:block}
+.pedok h2{margin:0 0 6px;font-size:19px}
+.ped.ok{opacity:.6}

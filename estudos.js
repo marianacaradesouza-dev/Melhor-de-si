@@ -36,6 +36,17 @@ const paraRevisar = () => T('Config').filter(r => String(r.chave).startsWith('es
 const temas = () => lerJson(cfg('est|temas'), []);
 const notasDe = est => T('Config').filter(r => String(r.chave).startsWith('nota|')).map(r => Object.assign({ id: String(r.chave).slice(5) }, lerJson(r.valor, {}))).filter(n => n.e === est).sort((a, b) => String(b.a).localeCompare(String(a.a)));
 
+/* ---------- pedidos de curso ---------- */
+const svgLamparina = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.800 9c-1.600-.9-1.600-2.700 0-5.500 1.900 2.500 1.900 4.500 0 5.500ZM6.500 13.500h10c0 2.800-2.300 4.500-5 4.500s-5-1.700-5-4.500ZM7 14.500C4.800 14 3.500 12.800 3 11c1.800.3 3.400 1 4.700 2.500M16.300 14c1.500-1.800 4.700-1.700 4.700.3s-2.500 2.900-5.500 2.200M9.500 13.500c0-1.300.9-2.200 2-2.200s2 .9 2 2.200M11.500 11.300V10M11.500 18v2.500M8.500 21h6"/></svg>';
+const pedidos = () => T('Config').filter(r => String(r.chave).startsWith('ped|') && r.valor).map(r => Object.assign({ id: String(r.chave).slice(4) }, lerJson(r.valor, {}))).sort((a, b) => a.ok - b.ok || String(b.a).localeCompare(String(a.a)));
+function vPedidos() {
+  const l = pedidos();
+  const card = p => `<div class="card ped ${p.ok ? 'ok' : ''}"><div class="row"><div class="sp"><b class="disp">${e(p.nome)}</b><div class="xs mut">${(NIVEIS.find(n => n[0] === p.nivel) || ['', ''])[1]} · pedido em ${String(p.a).split('-').reverse().join('/')}</div></div><span class="badge">${p.ok ? 'Chegou' : 'Pendente'}</span></div>
+    <div class="row" style="margin-top:12px"><button class="btn sm ghost sp" data-act="pedFeito" data-id="${e(p.id)}">${p.ok ? 'Voltar pra pendente' : 'Já chegou ✓'}</button><button class="btn sm ghost" data-act="pedApagar" data-id="${e(p.id)}">Apagar</button></div></div>`;
+  return topo('Pedidos', { voltar: true }) + (l.length ? l.map(card).join('') : `<div class="card empty pedok">${svgLamparina}<div>Nenhum pedido ainda.</div></div>`)
+    + '<a class="btn full" href="#/estudos">+ Pedir um curso</a>';
+}
+
 /* ---------- telas ---------- */
 const barraProg = (p, cor) => `<div class="bar" style="margin-top:10px"><i style="width:${p}%;background:${cor}"></i></div>`;
 
@@ -50,11 +61,11 @@ function vEstudos(a, b) {
     <div class="row"><b class="disp sp" style="font-size:18px">Investimentos</b><span class="sm mut">Do básico ao mestre</span></div>
     ${barraProg(Math.round(feitas / TOTAL_AULAS * 100), '#7FD8B0')}<div class="sm mut" style="margin-top:8px">${feitas} de ${TOTAL_AULAS} aulas · ${xp()} XP</div></a>
   ${temas().map(t => `<a class="card row" href="#/estudos/${e(t.id)}" style="display:flex"><b class="disp sp" style="font-size:18px">${e(t.nome)}</b><span class="sm mut">${(NIVEIS.find(n => n[0] === t.nivel) || ['', ''])[1]}</span></a>`).join('')}
-  <div class="lbl">Nova linha</div>
+  <div class="lbl">Pedir um curso novo <a href="#/pedidos">meus pedidos →</a></div>
   <div class="card"><form id="estNovo" onsubmit="return false">
     <label class="f" style="margin-top:0">O que você quer estudar?</label><input name="nome" placeholder="Ex.: Inglês" maxlength="40">
     <label class="f">Qual é o seu nível?</label>${picks('nivel', NIVEIS, 'basico')}
-    <div style="height:14px"></div><button class="btn full" data-act="estCriar">Criar linha</button></form></div>`;
+    <div style="height:14px"></div><button class="btn full" data-act="estPedir">Pedir curso</button></form></div>`;
 }
 
 const abasEstudo = aba => `<div class="tabs">${[['trilha', 'Trilha'], ['rev', 'Revisão'], ['notas', 'Anotações']].map(([id, n]) => `<a href="#/estudos/inv/${id}" class="${aba === id ? 'on' : ''}">${n}${id === 'rev' && paraRevisar().length ? ` (${paraRevisar().length})` : ''}</a>`).join('')}</div>`;
@@ -367,12 +378,17 @@ const EST_ACT = {
     if (d.v.startsWith('aula/')) { AULA = null; if (location.hash.startsWith('#/aula/')) return location.replace('#/' + d.v); ST.estVeio = true; }
     location.hash = '#/' + d.v;
   },
-  estCriar: () => {
+  estPedir: () => {
     const f = $('#estNovo'), nome = f.nome.value.trim(); if (!nome) return toast('Diz o que você quer estudar');
     if (/^invest/i.test(nome)) { location.hash = '#/estudos/inv'; return; }
-    const t = { id: uid('t'), nome, nivel: f.nivel.value };
-    setCfg('est|temas', JSON.stringify(temas().concat(t))); location.hash = '#/estudos/' + t.id;
+    setCfg('ped|' + uid('p'), JSON.stringify({ nome, nivel: f.nivel.value, a: today(), ok: 0 }));
+    f.nome.value = '';
+    folha(`<div class="pedok">${svgLamparina}<h2>Pedido enviado para a desenvolvedora</h2><p class="mut sm">${e(nome)} fica pendente em Pedidos, no menu.</p>
+      <button class="btn full" data-act="pedVer">Ver meus pedidos</button></div>`);
   },
+  pedVer: () => { fecharTudo(); location.hash = '#/pedidos'; },
+  pedFeito: d => { const p = pedidos().find(x => x.id === d.id); if (!p) return; const { id, ...v } = p; setCfg('ped|' + id, JSON.stringify({ ...v, ok: v.ok ? 0 : 1 })); render(); },
+  pedApagar: d => { if (!confirm('Apagar este pedido?')) return; apaga('Config', { chave: 'ped|' + d.id }); render(); },
   estApagarTema: d => {
     if (!confirm('Apagar esta linha de estudo e as anotações dela?')) return;
     notasDe(d.id).forEach(n => apaga('Config', { chave: 'nota|' + n.id }));
