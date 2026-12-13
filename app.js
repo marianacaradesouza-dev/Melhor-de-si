@@ -575,8 +575,27 @@ const ATALHOS = {
   widgets: ['Widgets', svgP('M3 3h8v8H3zM13 3h8v8h-8zM3 13h18v8H3z'), 'widgets', p => /^(widgets|contagem)/.test(p)],
   analises: ['Análises', svgP('M4 20V10M10 20V4M16 20v-7M22 20H2'), 'analises', p => /^analises/.test(p)],
   perfil: ['Perfil', svgP('M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6'), 'perfil', p => /^perfil/.test(p)],
-  estudos: ['Estudos', svgP(LIVRO), 'estudos', p => /^(estudos|aula|nota)/.test(p)]
+  estudos: ['Estudos', svgP(LIVRO), 'estudos', p => /^(estudos|aula|nota)/.test(p)],
+  /* subtópicos: levam direto pra uma parte de dentro */
+  projetos: ['Projetos', svgP('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5.5 1.300.5 2.100h6c0-.8-.1-1.600.5-2.100A6 6 0 0 0 12 3Z'), 'evolucao/proj', p => /^(evolucao\/proj|projeto\/)/.test(p)],
+  metas: ['Metas', svgP('M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M12 12h.010'), 'evolucao/meta', p => /^evolucao\/meta/.test(p)],
+  habitos: ['Hábitos', svgP('M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M8 12.500l3 3 5-6'), 'evolucao/hab', p => /^(evolucao\/hab|habito\/)/.test(p)],
+  contas: ['Contas fixas', svgP('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'), 'contas', p => /^contas/.test(p)],
+  cartoes: ['Cartões', svgP('M3 6h18v12H3zM3 10h18M7 15h4'), 'cartoes', p => /^cartoes/.test(p)],
+  caixinhas: ['Caixinhas', svgP('M4 9h16v11H4zM3 5h18v4H3zM10 13h4'), 'caixinhas', p => /^caixinhas/.test(p)],
+  categorias: ['Categorias', svgP('M3 12V4h8l10 10-8 8zM7.500 8.500h.010'), 'categorias', p => /^categorias/.test(p)],
+  revisao: ['Revisão', svgP('M20 11a8 8 0 0 0-14-5L4 8M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4'), 'estudos/inv/rev', p => /^estudos\/inv\/rev/.test(p)],
+  anotacoes: ['Anotações', svgP('M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'), 'estudos/inv/notas', p => /^(estudos\/inv\/notas|nota\/)/.test(p)]
 };
+const ATALHOS_GRUPOS = [
+  ['Categorias principais', 'Abrem a aba inteira', ['inicio', 'saude', 'estudos', 'financas', 'evolucao']],
+  ['Saúde', 'Vai direto', ['treinos', 'alimentacao']],
+  ['Evolução', 'Vai direto', ['projetos', 'metas', 'habitos']],
+  ['Finanças', 'Vai direto', ['contas', 'cartoes', 'caixinhas', 'categorias']],
+  ['Estudos', 'Vai direto', ['revisao', 'anotacoes']],
+  ['Outros', '', ['analises', 'widgets', 'perfil']]
+];
+const SUBTOPICOS = ATALHOS_GRUPOS.slice(1, 5).flatMap(g => g[2]);
 const BARRA_PADRAO = ['inicio', 'saude', 'estudos', 'financas', 'evolucao'];
 const barra = () => {
   const b = String(cfg('barra') || '').split(',').map(s => s.trim()).filter(x => ATALHOS[x]);
@@ -593,7 +612,7 @@ function topo(titulo, opt = {}) {
     ${opt.voltar ? '' : `<a class="avatar" href="#/perfil">${foto ? `<img data-img="${e(foto)}" alt="">` : e((nome.match(/\b\w/g) || ['M', 'S']).slice(0, 2).join('').toUpperCase())}</a>`}</div>`;
 }
 function navBar(p, prev) {
-  const b = barra(), ativo = b.find(id => ATALHOS[id][3](p)), meio = Math.ceil(b.length / 2);
+  const b = barra(), bate = id => ATALHOS[id][3](p), ativo = b.find(id => SUBTOPICOS.includes(id) && bate(id)) || b.find(bate), meio = Math.ceil(b.length / 2);
   const a = id => { const [t, ic, h] = ATALHOS[id]; return `<a href="#/${h}" class="${id === ativo ? 'on' : ''}">${ic}<span>${t}</span></a>`; };
   return `<nav class="bn${prev ? ' prev' : ''}"><div class="lado">${b.slice(0, meio).map(a).join('')}</div><button class="plus" ${prev ? '' : 'data-act="rapido"'} aria-label="Adicionar">+</button><div class="lado">${b.slice(meio).map(a).join('')}</div></nav>`;
 }
@@ -1282,16 +1301,17 @@ function vAjuda() {
 
 function vOrganizacao() {
   const b = barra(), meio = Math.ceil(b.length / 2);
-  const lista = b.concat(Object.keys(ATALHOS).filter(x => !b.includes(x)));
   const seta = (id, n, off, txt, rot) => `<button class="ibtn" style="width:34px;height:34px;${off ? 'opacity:.3' : ''}" data-act="barraMover" data-id="${id}" data-n="${n}" ${off ? 'disabled' : ''} aria-label="${rot}">${txt}</button>`;
+  const linha = (id, sub, setas) => {
+    const [t, ic] = ATALHOS[id], on = b.includes(id), cheio = !on && b.length >= 5;
+    return `<div class="li" style="${cheio ? 'opacity:.55' : ''}"><span class="bico">${ic}</span><div class="sp"><b>${t}</b>${sub ? `<div class="xs mut">${sub}</div>` : ''}</div>
+    ${setas || ''}<button class="chip ${on ? 'on' : ''}" data-act="barraTog" data-id="${id}">${on ? (setas ? 'Tirar' : 'Na barra') : 'Colocar'}</button></div>`;
+  };
   return topo('Organização', { voltar: true }) + `<p class="sm mut">Escolha até 5 atalhos pra barra de baixo. O botão + do meio fica sempre.</p>
   <div class="lbl">Prévia da barra <span class="mut sm">${b.length} de 5</span></div>${navBar('', true)}
-  <div class="lbl">Atalhos</div><div class="card list">${lista.map(id => {
-    const [t, ic] = ATALHOS[id], i = b.indexOf(id), on = i >= 0, cheio = !on && b.length >= 5;
-    return `<div class="li" style="${cheio ? 'opacity:.55' : ''}"><span class="bico">${ic}</span><div class="sp"><b>${t}</b><div class="xs mut">${on ? `${i + 1}º · ${i < meio ? 'esquerda' : 'direita'}` : cheio ? 'Tire um pra colocar este' : 'Fora da barra'}</div></div>
-    ${on ? seta(id, -1, i === 0, '↑', 'Subir') + seta(id, 1, i === b.length - 1, '↓', 'Descer') : ''}
-    <button class="chip ${on ? 'on' : ''}" data-act="barraTog" data-id="${id}">${on ? 'Na barra' : 'Colocar'}</button></div>`;
-  }).join('')}</div><p class="xs mut">Salva sozinho. Vale no celular e no computador.</p>`;
+  <div class="lbl">Sua barra, na ordem</div><div class="card list">${b.map((id, i) => linha(id, i < meio ? 'esquerda' : 'direita', seta(id, -1, i === 0, '↑', 'Subir') + seta(id, 1, i === b.length - 1, '↓', 'Descer'))).join('')}</div>
+  ${ATALHOS_GRUPOS.map(([nome, dica, ids]) => `<div class="lbl">${nome} <span class="mut sm">${dica}</span></div><div class="card list">${ids.map(id => linha(id)).join('')}</div>`).join('')}
+  <p class="xs mut">Salva sozinho. Vale no celular e no computador.</p>`;
 }
 
 /* ---------- widgets ---------- */
