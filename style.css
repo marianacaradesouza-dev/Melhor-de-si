@@ -424,3 +424,24 @@ body{transition:background-color .8s}
 /* botão de dúvida */
 #estduvida{position:fixed;right:max(14px,calc(50% - 246px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;width:48px;height:48px;border-radius:50%;background:#D9C3A0;color:#1C1300;font:700 24px "Space Grotesk",Inter,sans-serif;box-shadow:0 4px 14px #000a;border:2px solid #0B0A0B}
 body.naaula #estduvida{bottom:calc(78px + env(safe-area-inset-bottom))}
+
+/* rotina e carinhas */
+.ckh input{min-width:0;padding:10px 6px}
+.rdias{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:12px}
+.rdias .chip{justify-content:center;padding:9px 0;min-height:40px}
+.rprog{display:flex;align-items:center;gap:8px}
+.rprog span{font-size:13px;color:var(--mut)}
+.rprog .bar{flex:1;margin:0}
+.rli{gap:4px}
+.rtx{flex:1;min-width:0;display:flex;align-items:center;gap:14px;text-align:left;background:none;border:0;padding:0;color:var(--tx);font:inherit}
+.rtx>b{color:var(--acc);width:46px;flex:none}
+.rtx>span{display:flex;flex-direction:column;min-width:0}
+.rtx .rn{font-weight:600}
+.rtx small{font-size:12px;color:var(--mut)}
+.rtx .rimp{color:#FFB703}
+.rli.feito .rn{text-decoration:line-through;opacity:.5}
+.impb.rimpb{width:36px}
+.tabs.cinco{gap:2px}
+.tabs.cinco a{font-size:12.5px;padding:9px 1px}
+.ckg{display:flex;align-items:flex-end;gap:3px;height:70px;margin-bottom:4px}
+.ckg i{flex:1;max-width:22px;border-radius:4px 4px 0 0;min-height:3px}

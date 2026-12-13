@@ -264,13 +264,14 @@ const lerJson = (v, padrao) => { try { return JSON.parse(v) || padrao; } catch (
 const macro = id => lerJson(id ? cfg('macro|' + id) : '', {});
 const mexeu = pid => { if (pid) { const k = 'mex|' + today() + '|' + pid; if (!cfg(k)) setCfg(k, '1'); } };
 const imprevisto = (hid, ds) => lerJson(cfg('imp|' + ds + '|' + hid), null);
-const CATS = { Profissional: ['Hora extra', 'Demanda urgente', 'Reunião fora de hora', 'Saúde', 'Outro'], Pessoal: ['Saúde', 'Família', 'Pandora', 'Faculdade', 'Transporte', 'Cansaço', 'Outro'] };
+const CATS = { Profissional: ['Hora extra', 'Demanda urgente', 'Reunião fora de hora', 'Saúde', 'Outro'], Pessoal: ['Saúde', 'Família', 'Pandora', 'Faculdade', 'Transporte', 'Cansaço', 'Outro'], Rotina: ['Não deu tempo', 'Me atrasei', 'Dormi demais', 'Esqueci', 'Sem vontade', 'Outro'] };
 const catsDe = tipo => CATS[tipo].concat(lerJson(cfg('imp_cats'), {})[tipo] || []);
 function folhaImprevisto(hid, ds, tipo, cat, criando) {
-  const h = T('Habitos').find(x => x.id === hid) || {};
+  const r = hid.startsWith('rt') && rotItem(hid);
+  const h = r ? { nome: r.h + ' ' + r.n } : T('Habitos').find(x => x.id === hid) || {};
   const chip = (act, v, on) => `<button type="button" class="chip big-chip ${on ? 'on' : ''}" data-act="${act}" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}" data-v="${e(v)}">${e(v)}</button>`;
   folha(`<h2>Imprevisto</h2><p class="mut sm" style="margin:0">${e(h.nome || '')} · ${dm(ds)}</p>
-  <div class="grid2" style="margin:14px 0">${Object.keys(CATS).map(t => chip('impTipo', t, t === tipo)).join('')}</div>
+  <div class="grid2" style="grid-template-columns:1fr 1fr 1fr;gap:8px;margin:14px 0">${Object.keys(CATS).map(t => chip('impTipo', t, t === tipo)).join('')}</div>
   <div class="chips">${catsDe(tipo).map(c => chip('impCat', c, c === cat)).join('')}<button type="button" class="chip big-chip" data-act="impNova" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}" aria-label="Criar categoria">+</button></div>
   ${criando ? `<form onsubmit="return false" class="row" style="margin-top:12px"><input name="cat" placeholder="Nova categoria" maxlength="30"><button class="btn sm" data-act="impCriar" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}">Criar</button></form>` : ''}
   <div style="height:16px"></div><button class="btn full" data-act="impSalvar" data-id="${e(hid)}" data-d="${ds}" data-tipo="${tipo}" data-v="${e(cat)}">Registrar imprevisto</button>
@@ -575,6 +576,7 @@ const ATALHOS = {
   widgets: ['Widgets', svgP('M3 3h8v8H3zM13 3h8v8h-8zM3 13h18v8H3z'), 'widgets', p => /^(widgets|contagem)/.test(p)],
   analises: ['Análises', svgP('M4 20V10M10 20V4M16 20v-7M22 20H2'), 'analises', p => /^analises/.test(p)],
   perfil: ['Perfil', svgP('M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6'), 'perfil', p => /^perfil/.test(p)],
+  rotina: ['Rotina', svgP('M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3 2'), 'saude/rotina', p => /^saude\/rotina/.test(p)],
   estudos: ['Estudos', svgP(LIVRO), 'estudos', p => /^(estudos|aula|nota)/.test(p)],
   /* subtópicos: levam direto pra uma parte de dentro */
   projetos: ['Projetos', svgP('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5.5 1.300.5 2.100h6c0-.8-.1-1.600.5-2.100A6 6 0 0 0 12 3Z'), 'evolucao/proj', p => /^(evolucao\/proj|projeto\/)/.test(p)],
@@ -589,7 +591,7 @@ const ATALHOS = {
 };
 const ATALHOS_GRUPOS = [
   ['Categorias principais', 'Abrem a aba inteira', ['inicio', 'saude', 'estudos', 'financas', 'evolucao']],
-  ['Saúde', 'Vai direto', ['treinos', 'alimentacao']],
+  ['Saúde', 'Vai direto', ['treinos', 'alimentacao', 'rotina']],
   ['Evolução', 'Vai direto', ['projetos', 'metas', 'habitos']],
   ['Finanças', 'Vai direto', ['contas', 'cartoes', 'caixinhas', 'categorias']],
   ['Estudos', 'Vai direto', ['revisao', 'anotacoes']],
@@ -732,9 +734,9 @@ function vInicio() {
 
 function vSaude(aba) {
   if (aba === 'habitos') { setTimeout(() => location.replace('#/evolucao/hab'), 0); return ''; }
-  aba = aba === 'alimentacao' || aba === 'treinos' ? aba : (ST.saudeAba === 'alimentacao' ? 'alimentacao' : 'treinos'); ST.saudeAba = aba;
-  const tabs = `<div class="tabs"><a href="#/saude/treinos" class="${aba === 'treinos' ? 'on' : ''}">Treinos</a><a href="#/saude/alimentacao" class="${aba === 'alimentacao' ? 'on' : ''}">Alimentação</a></div>`;
-  return topo('Saúde') + tabs + (aba === 'alimentacao' ? abaAlimentacao() : abaTreinos());
+  aba = ['alimentacao', 'treinos', 'rotina'].includes(aba) ? aba : (ST.saudeAba || 'treinos'); ST.saudeAba = aba;
+  const tabs = `<div class="tabs"><a href="#/saude/treinos" class="${aba === 'treinos' ? 'on' : ''}">Treinos</a><a href="#/saude/alimentacao" class="${aba === 'alimentacao' ? 'on' : ''}">Alimentação</a><a href="#/saude/rotina" class="${aba === 'rotina' ? 'on' : ''}">Rotina</a></div>`;
+  return topo('Saúde') + tabs + (aba === 'alimentacao' ? abaAlimentacao() : aba === 'rotina' ? abaRotina() : abaTreinos());
 }
 function abaHabitos() {
   const hoje = today();
@@ -1622,7 +1624,7 @@ function folhaRefeicao(r) {
 
 /* ---------- ações ---------- */
 const ACT = {
-  impAbrir: d => { const i = imprevisto(d.id, d.d) || {}; folhaImprevisto(d.id, d.d, i.t || 'Profissional', i.c || ''); },
+  impAbrir: d => { const i = imprevisto(d.id, d.d) || {}; folhaImprevisto(d.id, d.d, i.t || (d.id.startsWith('rt') ? 'Rotina' : 'Profissional'), i.c || ''); },
   impTipo: d => folhaImprevisto(d.id, d.d, d.v, ''),
   impCat: d => folhaImprevisto(d.id, d.d, d.tipo, d.v),
   impNova: d => folhaImprevisto(d.id, d.d, d.tipo, '', true),
@@ -2069,6 +2071,8 @@ document.addEventListener('pointerdown', ev => {
   segurar = setTimeout(() => folha(`<h2>Apagar este fundo?</h2><button class="btn danger full" data-act="apagarFundo" data-id="${e(b.dataset.v)}">Apagar</button>`), 650);
 });
 document.addEventListener('pointerup', () => clearTimeout(segurar));
+Object.assign(ACT, ROTINA_ACT);
+Object.assign(ON, ROTINA_ON);
 ACT.apagarFundo = d => { const f = T('Fundos').find(x => x.id === d.id); if (f) apaga('Fundos', f); if (cfg('fundo') === d.id) setCfg('fundo', 'estrelas'); fecharTudo(); aplicarTema(); render(); };
 
 /* ---------- análises ---------- */
@@ -2221,11 +2225,11 @@ function anaImprevistos(dias) {
   return `<div class="lbl">Imprevistos</div><div class="card"><b>${plural(datas.size, 'dia', 'dias')} com imprevisto</b>${Object.entries(cats).sort((a, b) => b[1].size - a[1].size).map(([n, d]) => `<div class="row sm" style="margin-top:8px"><span class="sp">${e(n)}</span><span class="mut">${plural(d.size, 'dia', 'dias')}</span></div>`).join('')}</div>`;
 }
 function vAnalises(aba) {
-  aba = ['hab', 'saude', 'evo', 'fin'].includes(aba) ? aba : (ST.anaAba || 'hab'); ST.anaAba = aba;
+  aba = ['hab', 'saude', 'rot', 'evo', 'fin'].includes(aba) ? aba : (ST.anaAba || 'hab'); ST.anaAba = aba;
   const per = ST.anaPer || 'mes', dias = diasDoPeriodo(per);
-  const tabs = `<div class="tabs">${[['hab', 'Hábitos'], ['saude', 'Saúde'], ['evo', 'Evolução'], ['fin', 'Finanças']].map(([id, n]) => `<a href="#/analises/${id}" class="${aba === id ? 'on' : ''}">${n}</a>`).join('')}</div>`;
+  const tabs = `<div class="tabs cinco">${[['hab', 'Hábitos'], ['saude', 'Saúde'], ['rot', 'Rotina'], ['evo', 'Evolução'], ['fin', 'Finanças']].map(([id, n]) => `<a href="#/analises/${id}" class="${aba === id ? 'on' : ''}">${n}</a>`).join('')}</div>`;
   const chips = aba === 'fin' ? '' : `<div class="pers">${PERIODOS.map(([id, n]) => `<button class="chip ${per === id ? 'on' : ''}" data-act="anaPer" data-v="${id}">${n}</button>`).join('')}</div>`;
-  const corpo = aba === 'fin' ? anaFinancas() : { hab: anaHab, saude: anaSaude, evo: anaEvo }[aba](dias) + anaImprevistos(dias);
+  const corpo = aba === 'fin' ? anaFinancas() : { hab: anaHab, saude: anaSaude, rot: anaRotina, evo: anaEvo }[aba](dias) + anaImprevistos(dias);
   return topo('Análises') + tabs + chips + corpo + '<div style="height:16px"></div>';
 }
 
