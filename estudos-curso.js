@@ -13,6 +13,20 @@ const CURSO_SESSOES = [
 
 const CURSO_AULAS = {};
 
+/* sessões 2 em diante vêm em texto: "# nome da aula" e um cartão por linha, separado por |
+   t|título|texto|rótulo=valor=texto;…   x|…   q|pergunta|certa|errada|errada|explicação */
+function curso(s, texto) {
+  const nomes = [];
+  for (const linha of texto.split('\n')) {
+    if (!linha.trim()) continue;
+    if (linha[0] === '#') { nomes.push(linha.slice(1).trim()); CURSO_AULAS[s + '.' + nomes.length] = []; continue; }
+    const p = linha.split('|');
+    if (p[0] !== 'q' && p[3]) p[3] = p[3].split(';').map(b => { const [r, v, t] = b.split('='); return [r, +v, t]; });
+    CURSO_AULAS[s + '.' + nomes.length].push(p);
+  }
+  CURSO_SESSOES[s - 1].aulas = nomes;
+}
+
 CURSO_AULAS['1.1'] = [
   ['t', 'O que é investir', 'Investir é colocar o seu dinheiro para <b>trabalhar</b>: você abre mão de usar agora para ter mais lá na frente.'],
   ['x', 'Guardar não é investir', 'A Ana deixou <b>R$ 100</b> numa gaveta. Um ano depois, a gaveta tem R$ 100.<br><br>A Bia colocou R$ 100 numa aplicação que rendeu 10% no ano. Um ano depois, ela tem <b>R$ 110</b>.', [['Ana (gaveta)', 100, 'R$ 100'], ['Bia (investiu)', 110, 'R$ 110']]],

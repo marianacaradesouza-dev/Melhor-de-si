@@ -8,7 +8,8 @@
 const LIVRO = 'M12 6c-2-1.5-5-2-9-1.5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5v-14c-4-.5-7 0-9 1.5zM12 6v14';
 const svgLivro = (t = 24) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="${LIVRO}"/></svg>`;
 const NIVEIS = [['basico', 'Básico'], ['inter', 'Intermediário'], ['avancado', 'Avançado']];
-const TONS = { 1: ['#2F5C45', '#8FCB76', '#1C3A33'], 2: ['#2A3050', '#8890C4', '#111833'] };
+const TONS = { 1: ['#2F5C45', '#8FCB76', '#1C3A33'], 2: ['#2A3050', '#8890C4', '#111833'], 3: ['#3A6340', '#9BC274', '#1F3B2A'], 4: ['#2B3348', '#8A93B5', '#141A2B'],
+  5: ['#4A5266', '#B4BED2', '#262C3A'], 6: ['#232B4C', '#7F8AC9', '#0F1430'], 7: ['#3A3342', '#B08A5A', '#17141B'], 8: ['#5B3F30', '#E49A6B', '#2E1F22'], 9: ['#3C5546', '#C9C2D8', '#24202E'], 10: ['#3A2A5E', '#FFD166', '#150F2B'] };
 const FRASES_ACERTO = ['Parabéns, você acertou!', 'Está indo melhor do que o esperado!', 'Mandou muito bem!', 'Acertou em cheio!'];
 
 /* ---------- progresso ---------- */
@@ -79,7 +80,7 @@ const svgCena = k => `<svg class="est-mini" viewBox="0 0 180 124" preserveAspect
 
 function painelSessao(s) {
   const info = CURSO_SESSOES[s - 1], arte = CURSO_ARTE.trilhas[s - 1];
-  if (!arte) return `<div class="est-painel">${svgCena(s)}<p class="sm mut" style="text-align:center">As aulas desta sessão chegam numa próxima atualização.</p></div>`;
+  if (!arte || !info.aulas) return `<div class="est-painel">${svgCena(s)}<p class="sm mut" style="text-align:center">As aulas desta sessão chegam numa próxima atualização.</p></div>`;
   const nos = info.aulas.map((nome, i) => {
     const l = i + 1, pronta = !!CURSO_AULAS[s + '.' + l];
     const est = aulaFeita(s, l) ? 'ok' : aulaLiberada(s, l) && pronta ? 'now' : 'off';
