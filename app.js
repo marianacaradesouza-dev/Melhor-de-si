@@ -172,6 +172,7 @@ function statusSync() {
   $$('.sync').forEach(el => { el.className = 'sync ' + cls; el.innerHTML = `<i></i>${txt}`; });
 }
 function redesenhar() {
+  if (/^#\/(aula|nota)\//.test(location.hash)) return;
   if ($('.sheet.show') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { renderPendente = true; return; }
   render();
 }
@@ -245,6 +246,7 @@ function aplicarTema() {
   s.setProperty('--acc', cfg('cor_destaque') || '#D9C3A0');
   s.setProperty('--dim', String((num(cfg('escurecer_fundo')) || 0) / 100));
   const meta = $('meta[name=theme-color]'); if (meta) meta.content = cfg('cor_fundo') || '#0B0A0B';
+  aplicarIcone();
   const bg = $('#bg'); if (!bg) return;
   const f = cfg('fundo') || 'estrelas';
   bg.className = ''; bg.removeAttribute('style');
@@ -572,10 +574,17 @@ const ATALHOS = {
   financas: ['Finanças', IC.cart, 'financas', p => /^(financas|categorias|cartoes|contas|caixinhas)/.test(p)],
   widgets: ['Widgets', svgP('M3 3h8v8H3zM13 3h8v8h-8zM3 13h18v8H3z'), 'widgets', p => /^(widgets|contagem)/.test(p)],
   analises: ['Análises', svgP('M4 20V10M10 20V4M16 20v-7M22 20H2'), 'analises', p => /^analises/.test(p)],
-  perfil: ['Perfil', svgP('M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6'), 'perfil', p => /^perfil/.test(p)]
+  perfil: ['Perfil', svgP('M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6'), 'perfil', p => /^perfil/.test(p)],
+  estudos: ['Estudos', svgP(LIVRO), 'estudos', p => /^(estudos|aula|nota)/.test(p)]
 };
-const BARRA_PADRAO = ['inicio', 'saude', 'financas', 'evolucao'];
-const barra = () => { const b = String(cfg('barra') || '').split(',').map(s => s.trim()).filter(x => ATALHOS[x]); return b.length ? b.slice(0, 4) : BARRA_PADRAO; };
+const BARRA_PADRAO = ['inicio', 'saude', 'estudos', 'financas', 'evolucao'];
+const barra = () => {
+  const b = String(cfg('barra') || '').split(',').map(s => s.trim()).filter(x => ATALHOS[x]);
+  if (!b.length) return BARRA_PADRAO;
+  // quem já tinha montado a barra ganha o Estudos (até mexer na barra de novo)
+  if (!cfg('est|barra') && !b.includes('estudos') && b.length < 5) b.splice(Math.ceil((b.length + 1) / 2) - 1, 0, 'estudos');
+  return b.slice(0, 5);
+};
 function topo(titulo, opt = {}) {
   const nome = pf('nome') || '';
   const foto = pf('foto_url');
@@ -586,7 +595,7 @@ function topo(titulo, opt = {}) {
 function navBar(p, prev) {
   const b = barra(), ativo = b.find(id => ATALHOS[id][3](p)), meio = Math.ceil(b.length / 2);
   const a = id => { const [t, ic, h] = ATALHOS[id]; return `<a href="#/${h}" class="${id === ativo ? 'on' : ''}">${ic}<span>${t}</span></a>`; };
-  return `<nav class="bn${prev ? ' prev' : ''}">${b.slice(0, meio).map(a).join('')}<button class="plus" ${prev ? '' : 'data-act="rapido"'} aria-label="Adicionar">+</button>${b.slice(meio).map(a).join('')}</nav>`;
+  return `<nav class="bn${prev ? ' prev' : ''}"><div class="lado">${b.slice(0, meio).map(a).join('')}</div><button class="plus" ${prev ? '' : 'data-act="rapido"'} aria-label="Adicionar">+</button><div class="lado">${b.slice(meio).map(a).join('')}</div></nav>`;
 }
 /* ---------- foto do autor da frase ---------- */
 const APELIDOS = { 'Buda': 'Siddhartha Gautama', 'Nietzsche': 'Friedrich Nietzsche', 'Shakespeare': 'William Shakespeare', 'Dante': 'Dante Alighieri', 'Kant': 'Immanuel Kant', 'Rousseau': 'Jean-Jacques Rousseau', 'Kierkegaard': 'Søren Kierkegaard', 'Gandhi': 'Mahatma Gandhi', 'Goethe': 'Johann Wolfgang von Goethe', 'Horácio': 'Quinto Horácio Flaco', 'Cícero': 'Marco Túlio Cícero', 'Squire Bill Widener': '' };
@@ -1203,7 +1212,7 @@ function vPerfil() {
   <div class="grid2">${campo('meta_proteina_g', 'Proteína (g)', '140-150')}${campo('meta_agua_l', 'Água por dia (L)', '3', 'text', 'decimal')}</div>
   <div style="height:14px"></div><button class="btn full" data-act="salvarPerfil">Salvar perfil</button></form>
   <div class="lbl">Peso</div><div class="card"><div class="row"><input id="pesoHoje" inputmode="decimal" placeholder="Peso de hoje (kg)"><button class="btn sm" data-act="pesoHoje">Registrar</button></div>
-  ${ult.length ? `<div class="list" style="margin-top:8px">${ult.map(m => `<div class="li sm"><span class="sp mut">${dm(m.data)}/${String(m.data).slice(2, 4)}</span><b>${e(m.peso_kg)} kg</b></div>`).join('')}</div>` : ''}</div>`;
+  ${ult.length ? `<div class="list" style="margin-top:8px">${ult.map(m => `<div class="li sm"><span class="sp mut">${dm(m.data)}/${String(m.data).slice(2, 4)}</span><b>${e(m.peso_kg)} kg</b></div>`).join('')}</div>` : ''}</div>` + blocoIcone();
 }
 function vAparencia() {
   const atual = cfg('paleta') || 'cronicas';
@@ -1266,7 +1275,7 @@ function vAjuda() {
     ['📲', 'Instalar', 'No Chrome: menu ⋮ › "Adicionar à tela inicial". Vira app com ícone.'],
     ['🧩', 'Widgets', 'Em Widgets, baixe o app Melhor de Si Widgets, toque em Conectar e escolha os widgets dentro dele.'],
     ['📊', 'Análises', 'No menu ☰, Análises mostra como estão seus hábitos, gastos, treinos e metas, semana a semana e mês a mês.'],
-    ['🧭', 'Barra de baixo', 'Em Configurações › Organização você escolhe os 4 atalhos.']
+    ['🧭', 'Barra de baixo', 'Em Configurações › Organização você escolhe até 5 atalhos.']
   ];
   return topo('Ajuda', { voltar: true }) + `<div class="card list">${it.map(([i, t, d]) => `<div class="li" style="align-items:flex-start"><span style="font-size:22px">${i}</span><div><b>${t}</b><div class="sm mut">${d}</div></div></div>`).join('')}</div>`;
 }
@@ -1275,10 +1284,10 @@ function vOrganizacao() {
   const b = barra(), meio = Math.ceil(b.length / 2);
   const lista = b.concat(Object.keys(ATALHOS).filter(x => !b.includes(x)));
   const seta = (id, n, off, txt, rot) => `<button class="ibtn" style="width:34px;height:34px;${off ? 'opacity:.3' : ''}" data-act="barraMover" data-id="${id}" data-n="${n}" ${off ? 'disabled' : ''} aria-label="${rot}">${txt}</button>`;
-  return topo('Organização', { voltar: true }) + `<p class="sm mut">Escolha até 4 atalhos pra barra de baixo. O botão + do meio fica sempre.</p>
-  <div class="lbl">Prévia da barra <span class="mut sm">${b.length} de 4</span></div>${navBar('', true)}
+  return topo('Organização', { voltar: true }) + `<p class="sm mut">Escolha até 5 atalhos pra barra de baixo. O botão + do meio fica sempre.</p>
+  <div class="lbl">Prévia da barra <span class="mut sm">${b.length} de 5</span></div>${navBar('', true)}
   <div class="lbl">Atalhos</div><div class="card list">${lista.map(id => {
-    const [t, ic] = ATALHOS[id], i = b.indexOf(id), on = i >= 0, cheio = !on && b.length >= 4;
+    const [t, ic] = ATALHOS[id], i = b.indexOf(id), on = i >= 0, cheio = !on && b.length >= 5;
     return `<div class="li" style="${cheio ? 'opacity:.55' : ''}"><span class="bico">${ic}</span><div class="sp"><b>${t}</b><div class="xs mut">${on ? `${i + 1}º · ${i < meio ? 'esquerda' : 'direita'}` : cheio ? 'Tire um pra colocar este' : 'Fora da barra'}</div></div>
     ${on ? seta(id, -1, i === 0, '↑', 'Subir') + seta(id, 1, i === b.length - 1, '↓', 'Descer') : ''}
     <button class="chip ${on ? 'on' : ''}" data-act="barraTog" data-id="${id}">${on ? 'Na barra' : 'Colocar'}</button></div>`;
@@ -1436,7 +1445,7 @@ function abrirMenu() {
   const it = (h, i, t, s) => `<a class="it" href="#/${h}"><span>${i}</span><div>${t}${s ? `<small>${s}</small>` : ''}</div></a>`;
   camada(`<div class="drawer"><div class="me"><div class="avatar">${foto ? `<img data-img="${e(foto)}" alt="">` : e(nome[0])}</div><div><b>${e(nome)}</b><div class="xs mut">${e(pf('missao') || 'Sua frase ou missão')}</div></div></div>
   ${it('perfil', ATALHOS.perfil[1], 'Perfil', 'Nome, foto, missão e dados da dieta')}${it('config', svgP('M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4'), 'Configurações', 'Fundo, cores, frases, avisos')}${it('evolucao', ATALHOS.evolucao[1], 'Evolução', 'Projetos, metas e hábitos')}
-  ${it('financas', ATALHOS.financas[1], 'Finanças', 'Gastos, cartões e caixinhas')}${it('analises', ATALHOS.analises[1], 'Análises', 'Hábitos, saúde, evolução e finanças')}${it('widgets', ATALHOS.widgets[1], 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', svgP('M12 4v11M7 10l5 5 5-5M5 20h14'), 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', svgP('M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.7M12 17.5v.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0'), 'Ajuda', 'Como usar cada coisa')}
+  ${it('estudos', ATALHOS.estudos[1], 'Estudos', 'Trilha, revisão e anotações')}${it('financas', ATALHOS.financas[1], 'Finanças', 'Gastos, cartões e caixinhas')}${it('analises', ATALHOS.analises[1], 'Análises', 'Hábitos, saúde, evolução e finanças')}${it('widgets', ATALHOS.widgets[1], 'Widgets', 'Frase, gastos e sonho na tela inicial')}${it('backup', svgP('M12 4v11M7 10l5 5 5-5M5 20h14'), 'Backup', 'Baixar meus dados (pendrive)')}${it('ajuda', svgP('M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.7M12 17.5v.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0'), 'Ajuda', 'Como usar cada coisa')}
   <div class="xs mut" style="margin-top:20px;padding:0 6px">Melhor de Si · seus dados ficam no seu Drive</div></div>`, '.drawer');
 }
 function camada(html, sel) {
@@ -1957,10 +1966,10 @@ const ACT = {
   barraTog: d => {
     let b = barra().slice();
     if (b.includes(d.id)) { if (b.length <= 1) return toast('Deixe pelo menos 1 atalho'); b = b.filter(x => x !== d.id); }
-    else { if (b.length >= 4) return toast('Tire um pra colocar este'); b.push(d.id); }
-    setCfg('barra', b.join(',')); render();
+    else { if (b.length >= 5) return toast('Tire um pra colocar este'); b.push(d.id); }
+    setCfg('est|barra', '1'); setCfg('barra', b.join(',')); render();
   },
-  barraMover: d => { const b = barra().slice(), i = b.indexOf(d.id), j = i + +d.n; if (i < 0 || j < 0 || j >= b.length) return; [b[i], b[j]] = [b[j], b[i]]; setCfg('barra', b.join(',')); render(); },
+  barraMover: d => { const b = barra().slice(), i = b.indexOf(d.id), j = i + +d.n; if (i < 0 || j < 0 || j >= b.length) return; [b[i], b[j]] = [b[j], b[i]]; setCfg('est|barra', '1'); setCfg('barra', b.join(',')); render(); },
   ctTab: d => { ST.ctTab = d.v; ST.ctSel = null; render(); },
   ctPick: d => { ST.ctSel = { nome: d.n, data: d.d }; render(); },
   ctSim: d => { ST.ctSim = d.v; render(); },
@@ -2017,6 +2026,8 @@ const ON = {
     } catch (err) { toast('Arquivo inválido'); }
   }
 };
+
+Object.assign(ACT, EST_ACT);
 
 document.addEventListener('click', ev => {
   if (ev.target.closest('.drawer a')) setTimeout(fecharTudo, 0);
@@ -2199,7 +2210,7 @@ function vAnalises(aba) {
 }
 
 /* ---------- roteador ---------- */
-const VIEWS = { inicio: vInicio, saude: vSaude, habito: vHabito, treino: vTreino, treinar: vTreinar, financas: vFinancas, categorias: vCategorias, cartoes: vCartoes, contas: vContas, caixinhas: vCaixinhas, evolucao: vEvolucao, projetos: () => vEvolucao('proj'), projeto: vProjeto, organizacao: vOrganizacao, widgets: vWidgets, contagem: vContagem, analises: vAnalises, lixeira: vLixeira, perfil: vPerfil, aparencia: vAparencia, config: vConfig, backup: vBackup, ajuda: vAjuda };
+const VIEWS = { inicio: vInicio, saude: vSaude, habito: vHabito, treino: vTreino, treinar: vTreinar, financas: vFinancas, categorias: vCategorias, cartoes: vCartoes, contas: vContas, caixinhas: vCaixinhas, evolucao: vEvolucao, projetos: () => vEvolucao('proj'), projeto: vProjeto, organizacao: vOrganizacao, widgets: vWidgets, contagem: vContagem, analises: vAnalises, lixeira: vLixeira, perfil: vPerfil, aparencia: vAparencia, config: vConfig, backup: vBackup, ajuda: vAjuda, estudos: vEstudos, aula: vAula, nota: vNota };
 const MODO = new URLSearchParams(location.search).get('w'), WID = new URLSearchParams(location.search).get('id') || '';
 function render() {
   const app = $('#app');
@@ -2209,7 +2220,7 @@ function render() {
   app.innerHTML = v(a ? decodeURIComponent(a) : a, b);
   const nav = document.querySelector('body > nav.bn'); const html = navBar(VIEWS[r] ? location.hash.replace(/^#\/?/, '') : 'inicio');
   if (nav) nav.outerHTML = html; else document.body.insertAdjacentHTML('beforeend', html);
-  pintaDieta(); hidratar(); statusSync(); ajustaRosca();
+  pintaDieta(); hidratar(); statusSync(); ajustaRosca(); estAoDesenhar(r);
 }
 /* ---------- início ---------- */
 (function iniciar() {
