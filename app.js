@@ -1277,9 +1277,16 @@ function vConfig() {
    <p class="xs mut">Marque um tema, vários ou deixe em Todos. ${frasesAtivas().length} frases no sorteio · ${T('Frases').filter(f => B(f.favorita)).length} favoritas</p><button class="btn ghost full" data-act="novaFrase">+ Nova frase</button></div>
   <div style="height:16px"></div>`;
 }
+// abre o app novo (Android) já com a chave desta planilha, sem copiar e colar; lá ele ainda pede confirmação
+function passarProNovo() {
+  const c = conn(); if (!c.url || !c.k) return '';
+  const site = 'https://marianacaradesouza-dev.github.io/melhor-de-si-baixar/';
+  const link = `intent://importar?u=${encodeURIComponent(c.url)}&k=${encodeURIComponent(c.k)}#Intent;scheme=melhordesi;package=br.ms.melhordesi.app;S.browser_fallback_url=${encodeURIComponent(site)};end`;
+  return `<div class="card"><b>Passar pro app novo</b><p class="sm mut">Abre o Melhor de Si novo e leva tudo daqui. Aqui nada é apagado.</p><a class="btn full" href="${e(link)}">Mandar pro app novo</a></div>`;
+}
 function vBackup() {
   const n = Object.values(DB.t).reduce((s, a) => s + a.length, 0);
-  return topo('Backup', { voltar: true }) + `<div class="card"><b>Backup automático</b><p class="sm mut">Todo dia às 3h a planilha salva uma cópia na pasta M.S › Backups do seu Drive. Ficam os últimos 30 dias.</p></div>
+  return topo('Backup', { voltar: true }) + passarProNovo() + `<div class="card"><b>Backup automático</b><p class="sm mut">Todo dia às 3h a planilha salva uma cópia na pasta M.S › Backups do seu Drive. Ficam os últimos 30 dias.</p></div>
   <div class="card"><b>Pro pendrive</b><p class="sm mut">Baixe um arquivo com tudo (${n} registros) e guarde no pendrive.</p><button class="btn full" data-act="baixarBackup">Baixar backup (.json)</button></div>
   <div class="card"><b>Restaurar</b><p class="sm mut">Puxa um backup de volta. O que estiver no arquivo é regravado na planilha.</p>
    <label class="btn ghost full">Escolher arquivo<input type="file" accept=".json,application/json" hidden data-on="restaurar"></label></div>`;
